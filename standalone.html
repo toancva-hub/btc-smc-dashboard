@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BTC SMC Pro v3 · Quản Trị Vốn & Phân Tích Crypto Thông Minh</title>
+  <title>BTC SMC Pro v3.1 · Quản Trị Vốn & Phân Tích Crypto Thông Minh</title>
   <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root { --bg:#0b0e14; --panel:#111622; --border:#1e2738; --text:#e2e8f0; --muted:#8b9bb4; --bull:#22c55e; --bear:#ef4444; --accent:#38bdf8; --purple:#a855f7; }
@@ -30,12 +30,27 @@
     @media (max-width:960px){ body{height:auto;overflow-y:auto;} .grid{grid-template-columns:1fr;grid-template-rows:repeat(4,390px);} .deriv{display:none;} }
     .panel { background:var(--panel); border:1px solid var(--border); border-radius:8px; display:flex; flex-direction:column; min-height:0; overflow:hidden; }
     .phead { padding:6px 10px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; background:rgba(15,20,32,.9); font-size:12px; font-weight:700; gap:8px; }
-    .cwrap { position:relative; flex:1; min-height:0; }
+    .cwrap { position:relative; flex:1; min-height:0; overflow:hidden; }
     .cbox { width:100%; height:100%; }
-    .hud { position:absolute; top:8px; right:64px; z-index:5; background:rgba(11,14,20,.85); border:1px solid rgba(56,189,248,.25); border-radius:6px; padding:6px 8px; font-size:11px; line-height:1.45; pointer-events:none; min-width:160px; }
-    .hud-t { font-size:10px; font-weight:800; color:var(--accent); border-bottom:1px solid rgba(255,255,255,.08); margin-bottom:3px; padding-bottom:2px; }
+
+    /* Bảng HUD có thể kéo thả & thu gọn */
+    .hud { position:absolute; top:8px; right:64px; z-index:10; background:rgba(11,14,20,.9); backdrop-filter:blur(6px); border:1px solid rgba(56,189,248,.35); border-radius:7px; padding:5px 8px; font-size:11px; line-height:1.45; min-width:168px; user-select:none; box-shadow:0 4px 14px rgba(0,0,0,.4); }
+    .hud.collapsed { min-width:auto; padding:4px 7px; }
+    .hud.collapsed .hud-body { display:none; }
+    .hud-bar { display:flex; align-items:center; justify-content:space-between; gap:8px; cursor:grab; border-bottom:1px solid rgba(255,255,255,.1); padding-bottom:3px; margin-bottom:4px; }
+    .hud.collapsed .hud-bar { border-bottom:none; padding-bottom:0; margin-bottom:0; }
+    .hud-bar:active { cursor:grabbing; }
+    .hud-t { font-size:10px; font-weight:800; color:var(--accent); display:flex; align-items:center; gap:4px; }
+    .hud-min { background:rgba(255,255,255,.08); color:#e2e8f0; border:none; border-radius:4px; width:18px; height:18px; padding:0; font-size:12px; line-height:1; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+    .hud-min:hover { background:rgba(56,189,248,.3); }
     .hrow { display:flex; justify-content:space-between; gap:10px; }
     .hk { color:var(--muted); font-size:11px; }
+
+    /* Thuật ngữ có chú thích khi di chuột */
+    .tip { border-bottom:1px dotted rgba(56,189,248,.75); cursor:help; }
+    #tooltip { position:fixed; z-index:9999; max-width:300px; background:#0f172a; color:#f1f5f9; border:1px solid #38bdf8; border-radius:8px; padding:8px 10px; font-size:12px; line-height:1.5; box-shadow:0 8px 24px rgba(0,0,0,.6); pointer-events:none; display:none; }
+    #tooltip b { color:#38bdf8; display:block; margin-bottom:2px; }
+
     .tabs { display:flex; gap:4px; overflow-x:auto; }
     .tab-btn { background:transparent; color:var(--muted); border:1px solid transparent; border-radius:5px; padding:3px 7px; font-size:11px; font-weight:700; white-space:nowrap; }
     .tab-btn.active { background:rgba(56,189,248,.14); color:var(--accent); border-color:rgba(56,189,248,.4); }
@@ -53,7 +68,7 @@
     .log-item { display:grid; grid-template-columns:40px 68px 1fr auto; gap:6px; align-items:center; padding:4px 7px; border-radius:4px; background:rgba(255,255,255,.03); margin-bottom:3px; }
     .tag { font-size:10px; font-weight:800; padding:1px 5px; border-radius:3px; text-align:center; }
     .tag.bull{background:rgba(34,197,94,.2);color:#4ade80;} .tag.bear{background:rgba(239,68,68,.2);color:#f87171;} .tag.info{background:rgba(56,189,248,.2);color:#38bdf8;} .tag.alert{background:#a855f7;color:#fff;}
-    .crow { display:grid; grid-template-columns:125px 1fr 92px; gap:8px; align-items:center; margin-bottom:5px; }
+    .crow { display:grid; grid-template-columns:130px 1fr 94px; gap:8px; align-items:center; margin-bottom:5px; }
     .track { height:8px; background:#1a2234; border-radius:4px; overflow:hidden; }
     .fill { height:100%; border-radius:4px; transition:width .3s; }
     .pactions { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
@@ -65,19 +80,24 @@
     .trow { display:grid; grid-template-columns:1.1fr .9fr .9fr 1fr .8fr; gap:6px; align-items:center; padding:5px 7px; border-radius:5px; background:rgba(255,255,255,.03); margin-bottom:3px; }
     .trow.head { background:transparent; color:var(--muted); font-size:10px; font-weight:700; }
     .trow.click { cursor:pointer; } .trow.click:hover { background:rgba(56,189,248,.12); }
-    .modal { position:fixed; inset:0; background:rgba(0,0,0,.65); display:none; align-items:center; justify-content:center; z-index:100; padding:12px; }
+    .modal { position:fixed; inset:0; background:rgba(0,0,0,.68); display:none; align-items:center; justify-content:center; z-index:200; padding:12px; }
     .modal.open { display:flex; }
-    .mcard { width:100%; max-width:440px; background:#121826; border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+    .mcard { width:100%; max-width:520px; max-height:86vh; background:#121826; border:1px solid var(--border); border-radius:10px; display:flex; flex-direction:column; overflow:hidden; }
     .mhead { padding:10px 14px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:700; }
-    .mbody { padding:14px; display:flex; flex-direction:column; gap:9px; font-size:12px; }
+    .mbody { padding:14px; display:flex; flex-direction:column; gap:9px; font-size:12px; overflow-y:auto; }
     .mbody label { display:flex; flex-direction:column; gap:4px; color:var(--muted); font-size:11px; }
     .mbody input[type=text], .mbody input[type=password] { background:#0b0e14; border:1px solid var(--border); color:var(--text); border-radius:6px; padding:7px 9px; font-size:12px; }
+    .gitem { background:#0b0e14; border:1px solid var(--border); border-radius:7px; padding:8px 10px; line-height:1.5; }
+    .gitem b { color:#38bdf8; }
+    .gitem .adv { color:#4ade80; display:block; margin-top:2px; font-size:11px; }
   </style>
 </head>
 <body>
+  <div id="tooltip"></div>
+
   <header class="topbar">
     <div class="row">
-      <span class="logo">SMC PRO v3</span>
+      <span class="logo">SMC PRO v3.1</span>
       <select id="sym">
         <option value="BTC-USDT" selected>BTC/USDT · Sàn OKX</option>
         <option value="ETH-USDT">ETH/USDT · Sàn OKX</option>
@@ -91,13 +111,14 @@
       <span id="price" class="price">--</span>
       <span id="chg" class="chg">--</span>
       <div class="deriv">
-        <span>Phí Funding: <b id="dFr">--</b></span>
-        <span>Long/Short: <b id="dLs">--</b></span>
+        <span class="tip" data-tip="FUNDING">Phí Funding: <b id="dFr">--</b></span>
+        <span class="tip" data-tip="LS">Long/Short: <b id="dLs">--</b></span>
         <span id="dSent" class="tf">--</span>
       </div>
     </div>
     <div class="row">
       <span id="status" class="pill live">ĐANG TẢI...</span>
+      <button id="glossBtn">📖 Thuật ngữ</button>
       <button id="soundBtn">🔔 Âm thanh: BẬT</button>
       <button id="cfgBtn">⚙️ Cài đặt</button>
       <button id="refreshBtn">↻ Làm mới</button>
@@ -107,18 +128,52 @@
   <div id="banner" class="banner"></div>
 
   <main class="grid">
+    <!-- Khung 1 -->
     <section class="panel">
-      <div class="phead"><div>Cấu trúc thị trường (HMS) · Vùng OB / FVG <span class="tf">1 Ngày</span></div><span id="bHms" class="pill">--</span></div>
-      <div class="cwrap"><div id="cHms" class="cbox"></div><div id="hHms" class="hud"></div></div>
+      <div class="phead">
+        <div>Cấu trúc thị trường · <span class="tip" data-tip="OB">OB</span> / <span class="tip" data-tip="FVG">FVG</span> <span class="tf">1 Ngày</span></div>
+        <span id="bHms" class="pill">--</span>
+      </div>
+      <div class="cwrap">
+        <div id="cHms" class="cbox"></div>
+        <div id="hHms" class="hud" data-hud-id="hms">
+          <div class="hud-bar"><span class="hud-t">⋮⋮ CẤU TRÚC 1 NGÀY (40đ)</span><button class="hud-min" title="Thu nhỏ / Mở rộng">−</button></div>
+          <div class="hud-body" id="hHmsBody"></div>
+        </div>
+      </div>
     </section>
+
+    <!-- Khung 2 -->
     <section class="panel">
-      <div class="phead"><div>Bản đồ vùng thanh khoản (SMC) <span class="tf">5 Phút</span></div><span id="bLiq" class="pill">--</span></div>
-      <div class="cwrap"><div id="cLiq" class="cbox"></div><div id="hLiq" class="hud"></div></div>
+      <div class="phead">
+        <div><span class="tip" data-tip="LIQ">Bản đồ vùng thanh khoản (SMC)</span> <span class="tf">5 Phút</span></div>
+        <span id="bLiq" class="pill">--</span>
+      </div>
+      <div class="cwrap">
+        <div id="cLiq" class="cbox"></div>
+        <div id="hLiq" class="hud" data-hud-id="liq">
+          <div class="hud-bar"><span class="hud-t">⋮⋮ THANH KHOẢN 5p (10đ)</span><button class="hud-min" title="Thu nhỏ / Mở rộng">−</button></div>
+          <div class="hud-body" id="hLiqBody"></div>
+        </div>
+      </div>
     </section>
+
+    <!-- Khung 3 -->
     <section class="panel">
-      <div class="phead"><div>Sóng thị trường & Bộ lọc ADX <span class="tf">1 Giờ</span></div><span id="bWav" class="pill">--</span></div>
-      <div class="cwrap"><div id="cWav" class="cbox"></div><div id="hWav" class="hud"></div></div>
+      <div class="phead">
+        <div>Sóng thị trường & Bộ lọc <span class="tip" data-tip="ADX">ADX</span> <span class="tf">1 Giờ</span></div>
+        <span id="bWav" class="pill">--</span>
+      </div>
+      <div class="cwrap">
+        <div id="cWav" class="cbox"></div>
+        <div id="hWav" class="hud" data-hud-id="wav">
+          <div class="hud-bar"><span class="hud-t">⋮⋮ SÓNG 1 GIỜ (30đ)</span><button class="hud-min" title="Thu nhỏ / Mở rộng">−</button></div>
+          <div class="hud-body" id="hWavBody"></div>
+        </div>
+      </div>
     </section>
+
+    <!-- Khung 4 -->
     <section class="panel">
       <div class="phead">
         <div class="tabs">
@@ -131,12 +186,11 @@
         <span id="bConf" class="pill">--</span>
       </div>
       <div class="term">
-        <!-- Tab 1 -->
         <div id="pane-signals" class="pane active">
           <div id="planCard" class="plan-card"></div>
           <div class="risk-card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
-              <b style="color:#4ade80">🛡️ MÁY TÍNH QUẢN TRỊ VỐN</b>
+              <b style="color:#4ade80" class="tip" data-tip="RISK">🛡️ MÁY TÍNH QUẢN TRỊ VỐN</b>
               <div class="row">
                 <span class="hk">Vốn ($):</span><input id="rCap" class="num-in" type="number" value="1000" min="10" step="100" />
                 <span class="hk">Rủi ro (%):</span><input id="rPct" class="num-in" style="width:52px" type="number" value="1" min="0.2" max="10" step="0.2" />
@@ -146,7 +200,7 @@
             <div id="riskWarn" class="hk" style="margin-top:4px;color:#f59e0b"></div>
           </div>
           <div>
-            <div class="slabel">ĐIỂM HỢP LƯU PHÂN TẦNG (1N=40 · 1g=30 · OB=15 · 5p=10 · Phái sinh=5)</div>
+            <div class="slabel">ĐIỂM HỢP LƯU PHÂN TẦNG (Rê chuột vào chữ gạch chấm để xem giải thích)</div>
             <div id="meters"></div>
           </div>
           <div>
@@ -155,7 +209,6 @@
           </div>
         </div>
 
-        <!-- Tab 2 -->
         <div id="pane-ai" class="pane">
           <div class="pactions">
             <button id="runAiBtn" class="btn-primary">🤖 AI Đọc kèo ngay</button>
@@ -164,7 +217,6 @@
           <div id="aiOut" class="aibox">Bấm "🤖 AI Đọc kèo ngay" để tổng hợp 3 khung thời gian + Bộ lọc ADX + Vùng OB/FVG + Dòng tiền Futures thành kế hoạch giao dịch tiếng Việt.</div>
         </div>
 
-        <!-- Tab 3 -->
         <div id="pane-backtest" class="pane">
           <div class="pactions">
             <button id="runBtBtn" class="btn-primary">📊 Chạy kiểm thử 1.000 nến (1 Giờ)</button>
@@ -174,7 +226,6 @@
           <div id="btList"></div>
         </div>
 
-        <!-- Tab 4 -->
         <div id="pane-scanner" class="pane">
           <div class="pactions">
             <button id="runScanBtn" class="btn-primary">🔎 Quét Top 8 Coin ngay</button>
@@ -183,7 +234,6 @@
           <div id="scanList"></div>
         </div>
 
-        <!-- Tab 5 -->
         <div id="pane-tracker" class="pane">
           <div class="pactions">
             <button id="saveSigBtn" class="btn-primary">📌 Lưu kèo hiện tại</button>
@@ -196,6 +246,15 @@
     </section>
   </main>
 
+  <!-- Modal Từ điển thuật ngữ -->
+  <div id="glossModal" class="modal">
+    <div class="mcard">
+      <div class="mhead"><span>📖 Từ điển thuật ngữ & Lời khuyên thực chiến</span><button id="closeGloss">✕</button></div>
+      <div class="mbody" id="glossBody"></div>
+    </div>
+  </div>
+
+  <!-- Modal Cài đặt -->
   <div id="cfgModal" class="modal">
     <div class="mcard">
       <div class="mhead"><span>⚙️ Cài đặt AI & Cảnh báo Telegram / Discord</span><button id="closeCfg">✕</button></div>
@@ -212,6 +271,161 @@
   </div>
 
   <script>
+    // Từ điển thuật ngữ + lời khuyên thực chiến
+    const TIPS = {
+      ADX: {
+        title: 'ADX — Sức mạnh xu hướng (0–100)',
+        desc: 'Đo xem giá đang chạy mạnh hay đi ngang (KHÔNG cho biết tăng hay giảm).',
+        adv: '👉 Lời khuyên: Dưới 18 là đi ngang (nên đứng ngoài để tránh bị quét 2 đầu). Từ 18–28 bắt đầu có sóng. Trên 28 là xu hướng mạnh — chỉ đánh thuận chiều, cấm bắt đỉnh/đáy ngược sóng.'
+      },
+      ATR: {
+        title: 'ATR — Biên độ dao động trung bình',
+        desc: 'Cho biết trung bình mỗi cây nến dao động bao nhiêu USD.',
+        adv: '👉 Lời khuyên: ATR càng cao nghĩa là giá đang giật rất mạnh → cần đặt Cắt lỗ rộng hơn một chút và giảm đòn bẩy xuống cho an toàn.'
+      },
+      OB: {
+        title: 'OB (Order Block) — Vùng khối lệnh cá mập',
+        desc: 'Vùng giá trước đó dòng tiền lớn từng gom mua mạnh (OB MUA) hoặc xả bán mạnh (OB BÁN).',
+        adv: '👉 Lời khuyên: Đừng mua đuổi khi giá đã chạy xa; hãy kiên nhẫn đặt lệnh chờ khi giá hồi về vùng OB.'
+      },
+      FVG: {
+        title: 'FVG (Fair Value Gap) — Khoảng trống mất cân bằng giá',
+        desc: 'Khi giá tăng/giảm quá nhanh tạo ra khoảng trống giữa 3 cây nến liên tiếp.',
+        adv: '👉 Lời khuyên: Giá rất hay quay lại "lấp" vùng FVG rồi mới chạy tiếp. Có thể dùng làm điểm chờ vào lệnh đẹp.'
+      },
+      RSI: {
+        title: 'RSI — Chỉ số sức mạnh tương đối (0–100)',
+        desc: 'Đo tốc độ tăng/giảm gần đây để biết thị trường đang quá nóng hay quá lạnh.',
+        adv: '👉 Lời khuyên: Trên 70 là quá mua (dễ chỉnh giảm, hạn chế mua đuổi). Dưới 30 là quá bán (dễ nảy hồi, hạn chế bán đuổi).'
+      },
+      LIQ: {
+        title: 'Vùng thanh khoản & Quét thanh khoản (Sweep)',
+        desc: 'Nơi tập trung nhiều lệnh Cắt lỗ của đám đông (trên các đỉnh cũ / dưới các đáy cũ).',
+        adv: '👉 Lời khuyên: Cá mập hay đẩy giá vượt đỉnh/đáy cũ một chút để "quét" cắt lỗ rồi mới đảo chiều thật. Khi thấy báo ĐÃ QUÉT ĐÁY là tín hiệu dễ bật tăng.'
+      },
+      FUNDING: {
+        title: 'Phí Funding (Hợp đồng tương lai)',
+        desc: 'Phí định kỳ giữa phe Mua (Long) và phe Bán (Short) để giữ giá Futures sát giá thị trường.',
+        adv: '👉 Lời khuyên: Dương cao (> 0.03%) là quá đông người đang Long → dễ bị sàn đạp rũ hàng. Âm sâu (< -0.01%) là quá đông Short → dễ bị kéo tăng.'
+      },
+      LS: {
+        title: 'Tỷ lệ Long / Short',
+        desc: 'Số tài khoản đang cược Tăng chia cho số tài khoản đang cược Giảm trên sàn OKX.',
+        adv: '👉 Lời khuyên: Khi quá đông người cùng đứng 1 phía (> 1.8 hoặc < 0.75), thị trường thường có xu hướng đi ngược lại để thanh lý đám đông.'
+      },
+      RR: {
+        title: 'Cắt lỗ (SL) · Chốt lời (TP) · Tỷ lệ R:R',
+        desc: 'R:R (Risk:Reward) là tỷ lệ giữa số tiền kiếm được nếu thắng so với số tiền mất nếu thua.',
+        adv: '👉 Lời khuyên: Luôn chọn kèo có R:R từ 1:1.8 trở lên (thua mất 1, thắng ăn 1.8). Nhờ vậy chỉ cần thắng 45–50% số lệnh bạn vẫn có lãi bền vững.'
+      },
+      RISK: {
+        title: 'Quản trị vốn & Đòn bẩy an toàn',
+        desc: 'Tính chính xác số tiền nên vào lệnh dựa trên khoảng cách Cắt lỗ (SL) để không bao giờ cháy tài khoản.',
+        adv: '👉 Lời khuyên: Người mới chỉ nên để Rủi ro 1%–2%/lệnh. Đòn bẩy an toàn được tính sao cho giá thanh lý nằm xa hơn điểm Cắt lỗ ít nhất 2 lần.'
+      }
+    };
+
+    // Hệ thống Tooltip di chuột / chạm
+    const tipBox = document.getElementById('tooltip');
+    function showTip(key, x, y) {
+      const t = TIPS[key]; if (!t) return;
+      tipBox.innerHTML = `<b>${t.title}</b><div>${t.desc}</div><div style="color:#4ade80;margin-top:4px">${t.adv}</div>`;
+      tipBox.style.display = 'block';
+      const w = tipBox.offsetWidth, h = tipBox.offsetHeight;
+      const left = Math.min(window.innerWidth - w - 10, Math.max(10, x + 12));
+      const top = (y + h + 16 > window.innerHeight) ? Math.max(10, y - h - 12) : (y + 14);
+      tipBox.style.left = left + 'px';
+      tipBox.style.top = top + 'px';
+    }
+    document.addEventListener('mousemove', e => {
+      const el = e.target.closest('[data-tip]');
+      if (el) showTip(el.dataset.tip, e.clientX, e.clientY);
+      else tipBox.style.display = 'none';
+    });
+    document.addEventListener('click', e => {
+      const el = e.target.closest('[data-tip]');
+      if (el) showTip(el.dataset.tip, e.clientX, e.clientY);
+      else tipBox.style.display = 'none';
+    });
+
+    // Modal Từ điển thuật ngữ
+    document.getElementById('glossBody').innerHTML = Object.values(TIPS).map(t =>
+      `<div class="gitem"><b>${t.title}</b><div>${t.desc}</div><span class="adv">${t.adv}</span></div>`
+    ).join('');
+    document.getElementById('glossBtn').onclick = () => document.getElementById('glossModal').classList.add('open');
+    document.getElementById('closeGloss').onclick = () => document.getElementById('glossModal').classList.remove('open');
+
+    // Kéo thả & Thu nhỏ cho 3 bảng nhỏ (HUD) trong biểu đồ
+    function initDraggableHuds() {
+      document.querySelectorAll('.hud').forEach(hud => {
+        const id = hud.dataset.hudId;
+        const bar = hud.querySelector('.hud-bar');
+        const minBtn = hud.querySelector('.hud-min');
+        const parent = hud.parentElement;
+
+        // Khôi phục vị trí & trạng thái thu gọn đã lưu
+        const saved = JSON.parse(localStorage.getItem('smc_hud_' + id) || 'null');
+        if (saved) {
+          if (saved.left != null && saved.top != null) {
+            hud.style.right = 'auto';
+            hud.style.left = saved.left + 'px';
+            hud.style.top = saved.top + 'px';
+          }
+          if (saved.collapsed) {
+            hud.classList.add('collapsed');
+            minBtn.textContent = '+';
+          }
+        }
+
+        const saveState = () => {
+          localStorage.setItem('smc_hud_' + id, JSON.stringify({
+            left: hud.style.left ? parseInt(hud.style.left) : null,
+            top: hud.style.top ? parseInt(hud.style.top) : null,
+            collapsed: hud.classList.contains('collapsed')
+          }));
+        };
+
+        minBtn.onclick = e => {
+          e.stopPropagation();
+          hud.classList.toggle('collapsed');
+          minBtn.textContent = hud.classList.contains('collapsed') ? '+' : '−';
+          saveState();
+        };
+
+        let dragging = false, offX = 0, offY = 0;
+        const startDrag = (clientX, clientY) => {
+          dragging = true;
+          const rect = hud.getBoundingClientRect();
+          const pRect = parent.getBoundingClientRect();
+          hud.style.right = 'auto';
+          hud.style.left = (rect.left - pRect.left) + 'px';
+          hud.style.top = (rect.top - pRect.top) + 'px';
+          offX = clientX - rect.left;
+          offY = clientY - rect.top;
+        };
+        const onMove = (clientX, clientY) => {
+          if (!dragging) return;
+          const pRect = parent.getBoundingClientRect();
+          const maxX = Math.max(0, pRect.width - hud.offsetWidth - 4);
+          const maxY = Math.max(0, pRect.height - hud.offsetHeight - 4);
+          const nx = Math.max(4, Math.min(maxX, clientX - pRect.left - offX));
+          const ny = Math.max(4, Math.min(maxY, clientY - pRect.top - offY));
+          hud.style.left = Math.round(nx) + 'px';
+          hud.style.top = Math.round(ny) + 'px';
+        };
+        const endDrag = () => { if (dragging) { dragging = false; saveState(); } };
+
+        bar.addEventListener('mousedown', e => { if (e.target === minBtn) return; startDrag(e.clientX, e.clientY); });
+        window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
+        window.addEventListener('mouseup', endDrag);
+
+        bar.addEventListener('touchstart', e => { if (e.target === minBtn) return; const t = e.touches[0]; startDrag(t.clientX, t.clientY); }, { passive: true });
+        window.addEventListener('touchmove', e => { if (!dragging) return; const t = e.touches[0]; onMove(t.clientX, t.clientY); }, { passive: true });
+        window.addEventListener('touchend', endDrag);
+      });
+    }
+    initDraggableHuds();
+
     const LWC = window.LightweightCharts;
     const WATCHLIST = ['BTC-USDT','ETH-USDT','SOL-USDT','BNB-USDT','XRP-USDT','DOGE-USDT','SUI-USDT','AVAX-USDT'];
     let soundOn = true, sym = 'BTC-USDT', lastAlert = '', lastSnap = null;
@@ -243,7 +457,6 @@
     const atr = (cs, n=14) => ema(cs.map((c,i)=>i===0?c.high-c.low:Math.max(c.high-c.low,Math.abs(c.high-cs[i-1].close),Math.abs(c.low-cs[i-1].close))), n);
     const rsi = (cl, n=14) => { let g=0,l=0,out=cl.map(()=>50); for(let i=1;i<cl.length;i++){ const d=cl[i]-cl[i-1]; g=(g*(n-1)+(d>0?d:0))/n; l=(l*(n-1)+(d<0?-d:0))/n; out[i]=100-100/(1+(l===0?100:g/l)); } return out; };
 
-    // Wilder ADX(14) để lọc thị trường đi ngang (Sideway)
     function adxSeries(cs, n=14) {
       const a = atr(cs, n), pdm=[0], mdm=[0];
       for (let i=1; i<cs.length; i++) {
@@ -340,14 +553,12 @@
       const price = c5m[c5m.length-1].close, prev = c1d[c1d.length-2]?.close || price;
       const chg = ((price - prev) / prev) * 100;
 
-      // 1D HMS + OB/FVG
       const dCl = c1d.map(c=>c.close), f=ema(dCl,9), m=ema(dCl,21), sl=ema(dCl,50), dRsi=rsi(dCl);
       const { obs, fvgs } = detectObFvg(c1d);
       const dL = c1d.length - 1;
       const flow = f[dL] > m[dL] ? 'Tăng' : 'Giảm', struct = m[dL] > sl[dL] ? 'Xu hướng tăng' : 'Xu hướng giảm';
       const hmsBias = (flow==='Tăng'&&struct==='Xu hướng tăng')?'BULL':(flow==='Giảm'&&struct==='Xu hướng giảm')?'BEAR':'NEUTRAL';
 
-      // 5m Liq
       const lAtr = atr(c5m).pop() || 1;
       const zones = swings(c5m,5).map(s => {
         let swept = false;
@@ -358,7 +569,6 @@
       const recentSw = zones.filter(z=>z.swept).slice(-5);
       const liqBias = recentSw.filter(z=>z.side==='LOW').length >= recentSw.filter(z=>z.side==='HIGH').length ? 'BULL' : 'BEAR';
 
-      // 1h Waves + ADX Regime Filter
       const hCl = c1h.map(c=>c.close), wm=ema(hCl,20), wa=atr(c1h), wr=rsi(hCl), adx=adxSeries(c1h,14);
       const hl = c1h.length-1, adxVal = Number(adx[hl].toFixed(1));
       const regime = adxVal < 18 ? 'SIDEWAY' : (adxVal >= 28 ? 'STRONG_TREND' : 'TRENDING');
@@ -367,7 +577,6 @@
       const wavBias = regime==='SIDEWAY' ? 'NEUTRAL' : (tScore>=6?'BULL':tScore<=4?'BEAR':'NEUTRAL');
       const rating = regime==='SIDEWAY' ? 'Đi ngang (Chờ)' : (tScore>=7?'Mua mạnh':tScore>=6?'Mua':tScore<=3?'Bán mạnh':tScore<=4?'Bán':'Trung tính');
 
-      // Trọng số phân tầng v3.0: 1D=40, 1h=30, OB/FVG=15, 5m=10, Deriv=5
       let bPts = 0, sPts = 0;
       if (hmsBias==='BULL') bPts+=40; else if (hmsBias==='BEAR') sPts+=40;
       if (wavBias==='BULL') bPts+=30; else if (wavBias==='BEAR') sPts+=30; else { bPts+=10; sPts+=10; }
@@ -393,7 +602,6 @@
       const dir = regime==='SIDEWAY' ? 'SIDEWAY' : agree ? (bCnt===3?'BULL':'BEAR') : (bPts-sPts>=20?'LEAN BULL':sPts-bPts>=20?'LEAN BEAR':'MIXED');
       const quality = regime==='SIDEWAY' ? 'Đứng ngoài (Đi ngang)' : score>=82 ? 'Rất cao (Ưu tiên)' : score>=68 ? 'Khá (Chờ xác nhận)' : score>=55 ? 'Trung bình (Giảm vol)' : 'Yếu (Đứng ngoài)';
 
-      // Structural Entry (OB/FVG) & Structural SL (Swing High/Low 20 nến 1h + đệm 0.35 ATR)
       const a1h = Math.max(wa[hl], price*0.004);
       const pDir = (score>=60 && regime!=='SIDEWAY') ? dom : 'NEUTRAL';
       let entry = fmt(price), entryType = 'Giá thị trường (nên chia 2 lệnh)';
@@ -446,7 +654,7 @@
         <div class="pcell"><span>ĐÒN BẨY AN TOÀN</span><b style="color:#4ade80">≤ ${safeLev}x</b></div>`;
       document.getElementById('riskWarn').textContent = rPct > 3
         ? '🚨 Cảnh báo: Rủi ro trên 3%/lệnh rất dễ cháy tài khoản nếu gặp chuỗi thua!'
-        : '💡 Luôn đặt Cắt lỗ ngay khi vào lệnh. Không có chiến lược nào chắc thắng 100%.';
+        : '💡 Luôn đặt Cắt lỗ ngay khi vào lệnh. Kéo thả hoặc bấm dấu "−" trên các hộp trong biểu đồ nếu thấy vướng.';
     }
 
     function setPill(id, raw, txt) {
@@ -485,13 +693,18 @@
           ...d.hms.fvgs.map(v=>sHms.createPriceLine({ price:v.mid, color:v.side==='BULL'?'rgba(56,189,248,.7)':'rgba(245,158,11,.7)', lineWidth:1, lineStyle:3, title:`FVG ${v.side==='BULL'?'TĂNG':'GIẢM'}` })),
         ];
         setPill('bHms', d.hms.bias);
-        document.getElementById('hHms').innerHTML = `<div class="hud-t">CẤU TRÚC 1 NGÀY (40đ)</div><div class="hrow"><span class="hk">Dòng tiền:</span><b>${d.hms.flow}</b></div><div class="hrow"><span class="hk">Cấu trúc:</span><b>${d.hms.struct}</b></div><div class="hrow"><span class="hk">OB / FVG:</span><b>${d.hms.obs.length} / ${d.hms.fvgs.length}</b></div>`;
+        document.getElementById('hHmsBody').innerHTML = `
+          <div class="hrow"><span class="hk">Dòng tiền:</span><b>${d.hms.flow}</b></div>
+          <div class="hrow"><span class="hk">Cấu trúc:</span><b>${d.hms.struct}</b></div>
+          <div class="hrow"><span class="hk tip" data-tip="OB">Vùng OB / FVG:</span><b>${d.hms.obs.length} / ${d.hms.fvgs.length}</b></div>`;
 
         sLiq.setData(c5m);
         liqLines.forEach(l=>sLiq.removePriceLine(l));
         liqLines = d.liq.zones.sort((a,b)=>a.swept-b.swept||a.d-b.d).slice(0,8).map(z=>sLiq.createPriceLine({ price:z.price, color:z.swept?'rgba(148,163,184,.4)':z.side==='HIGH'?'rgba(244,63,94,.85)':'rgba(34,197,94,.85)', lineWidth:z.swept?1:2, lineStyle:z.swept?3:0, title:`${z.side==='HIGH'?'ĐỈNH':'ĐÁY'} ${z.swept?'ĐÃ QUÉT':z.str+'%'}` }));
         setPill('bLiq', d.liq.bias);
-        document.getElementById('hLiq').innerHTML = `<div class="hud-t">THANH KHOẢN 5p (10đ)</div><div class="hrow"><span class="hk">Sống / Đã quét:</span><b>${d.liq.zones.filter(z=>!z.swept).length}/${d.liq.zones.filter(z=>z.swept).length}</b></div><div class="hrow"><span class="hk">Biên độ ATR:</span><b>${fmt(d.liq.lAtr)}</b></div>`;
+        document.getElementById('hLiqBody').innerHTML = `
+          <div class="hrow"><span class="hk tip" data-tip="LIQ">Sống / Đã quét:</span><b>${d.liq.zones.filter(z=>!z.swept).length}/${d.liq.zones.filter(z=>z.swept).length}</b></div>
+          <div class="hrow"><span class="hk tip" data-tip="ATR">Biên độ ATR:</span><b>${fmt(d.liq.lAtr)}</b></div>`;
 
         sWav.setData(c1h);
         wUp.setData(c1h.map((c,i)=>({time:c.time,value:d.wav.wm[i]+d.wav.wa[i]*1.6})));
@@ -504,18 +717,21 @@
           sWav.createPriceLine({price:d.plan.sl,color:'#ef4444',lineStyle:2,title:'Cắt lỗ cấu trúc'}),
         ];
         setPill('bWav', d.wav.bias);
-        document.getElementById('hWav').innerHTML = `<div class="hud-t">SÓNG 1 GIỜ (30đ)</div><div class="hrow"><span class="hk">Đánh giá:</span><b>${d.wav.rating}</b></div><div class="hrow"><span class="hk">ADX(14):</span><b style="color:${d.wav.adxVal<18?'#f59e0b':'#4ade80'}">${d.wav.adxVal} ${d.wav.adxVal<18?'(Đi ngang)':'(Có sóng)'}</b></div><div class="hrow"><span class="hk">RSI 1g:</span><b>${d.wav.wr[c1h.length-1].toFixed(1)}</b></div>`;
+        document.getElementById('hWavBody').innerHTML = `
+          <div class="hrow"><span class="hk">Đánh giá:</span><b>${d.wav.rating}</b></div>
+          <div class="hrow"><span class="hk tip" data-tip="ADX">Sức mạnh ADX:</span><b style="color:${d.wav.adxVal<18?'#f59e0b':'#4ade80'}">${d.wav.adxVal} ${d.wav.adxVal<18?'(Ngang)':'(Sóng)'}</b></div>
+          <div class="hrow"><span class="hk tip" data-tip="RSI">Chỉ số RSI 1g:</span><b>${d.wav.wr[c1h.length-1].toFixed(1)}</b></div>`;
 
         setPill('bConf', d.conf.dir, `${d.conf.score}/100 · ADX ${d.conf.adxVal}`);
         const dc = d.plan.direction==='BULL'?'#4ade80':d.plan.direction==='BEAR'?'#f87171':'#cbd5e1';
         const dl = d.plan.direction==='BULL'?'🟢 MUA (LONG)':d.plan.direction==='BEAR'?'🔴 BÁN (SHORT)':'⚪ ĐỨNG NGOÀI CHỜ';
         const warns = d.conf.warnings.map(w=>`<div style="color:#f59e0b;margin-top:3px">⚠️ ${w}</div>`).join('');
         document.getElementById('planCard').innerHTML = `
-          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px"><span><b style="color:${dc}">${dl}</b> · <b>${d.plan.grade}</b> (${d.conf.score}/100)</span><span class="hk">Lời/Lỗ: ${d.plan.rr1} / ${d.plan.rr2}</span></div>
-          <div class="hk" style="margin-top:3px">Cách vào: <b style="color:#e2e8f0">${d.plan.entryType}</b> · SL: <b>${d.plan.slPct}%</b></div>
+          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px"><span><b style="color:${dc}">${dl}</b> · <b>${d.plan.grade}</b> (${d.conf.score}/100)</span><span class="hk tip" data-tip="RR">Lời/Lỗ (R:R): ${d.plan.rr1} / ${d.plan.rr2}</span></div>
+          <div class="hk" style="margin-top:3px">Cách vào: <b style="color:#e2e8f0">${d.plan.entryType}</b> · <span class="tip" data-tip="RR">SL: <b>${d.plan.slPct}%</b></span></div>
           <div class="plan-grid">
             <div class="pcell"><span>ĐIỂM VÀO</span><b>${d.plan.entry}</b></div>
-            <div class="pcell"><span>CẮT LỖ CẤU TRÚC</span><b style="color:#f87171">${d.plan.sl}</b></div>
+            <div class="pcell"><span class="tip" data-tip="RR">CẮT LỖ CẤU TRÚC</span><b style="color:#f87171">${d.plan.sl}</b></div>
             <div class="pcell"><span>CHỐT LỜI 1</span><b style="color:#4ade80">${d.plan.tp1}</b></div>
             <div class="pcell"><span>CHỐT LỜI 2</span><b style="color:#34d399">${d.plan.tp2}</b></div>
           </div>${warns}`;
@@ -524,8 +740,8 @@
 
         document.getElementById('meters').innerHTML = `
           <div class="crow"><span class="hk">Điểm hợp lưu</span><div class="track"><div class="fill" style="width:${d.conf.score}%;background:${d.conf.score>=72?'#a855f7':'#38bdf8'}"></div></div><b>${d.conf.score}/100</b></div>
-          <div class="crow"><span class="hk">Sức mạnh ADX 1g</span><div class="track"><div class="fill" style="width:${Math.min(100,d.wav.adxVal*2.5)}%;background:${d.wav.adxVal<18?'#f59e0b':'#22c55e'}"></div></div><b>${d.wav.adxVal} ${d.wav.adxVal<18?'(Ngang)':'(Sóng)'}</b></div>
-          <div class="crow"><span class="hk">Áp lực mua/bán</span><div class="track"><div class="fill" style="width:${d.wav.press*10}%;background:#f59e0b"></div></div><b>${d.wav.press}/10</b></div>`;
+          <div class="crow"><span class="hk tip" data-tip="ADX">Sức mạnh ADX 1g</span><div class="track"><div class="fill" style="width:${Math.min(100,d.wav.adxVal*2.5)}%;background:${d.wav.adxVal<18?'#f59e0b':'#22c55e'}"></div></div><b>${d.wav.adxVal} ${d.wav.adxVal<18?'(Ngang)':'(Sóng)'}</b></div>
+          <div class="crow"><span class="hk tip" data-tip="RSI">Áp lực RSI 1g</span><div class="track"><div class="fill" style="width:${d.wav.press*10}%;background:#f59e0b"></div></div><b>${d.wav.press}/10</b></div>`;
 
         const now = new Date().toTimeString().slice(0,5);
         const rows = [
@@ -547,7 +763,6 @@
       }
     }
 
-    // Chuyển Tab
     document.querySelectorAll('.tab-btn').forEach(btn => {
       btn.onclick = () => {
         document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
@@ -558,7 +773,6 @@
       };
     });
 
-    // Tab 2: AI Đọc kèo
     document.getElementById('runAiBtn').onclick = async () => {
       if (!lastSnap) return;
       const out = document.getElementById('aiOut'), d = lastSnap;
@@ -566,7 +780,6 @@
       out.textContent = '⏳ Đang phân tích đa khung + Bộ lọc ADX + OB/FVG + Quản trị rủi ro...';
       const dirVn = d.plan.direction==='BULL'?'MUA (LONG)':d.plan.direction==='BEAR'?'BÁN (SHORT)':'ĐỨNG NGOÀI CHỜ';
       const prompt = `Phân tích ngắn gọn bằng tiếng Việt (tối đa 160 từ, 4 mục: Bối cảnh, Kịch bản, Kế hoạch, Rủi ro) cho ${d.symbol} giá ${d.price}: 1D ${d.hms.struct} OB=${d.hms.obs.length} FVG=${d.hms.fvgs.length}; 1h ADX=${d.wav.adxVal} (${d.wav.regime}) ${d.wav.rating}; Funding ${d.deriv.frPct}%; Điểm ${d.conf.score}/100 (${d.conf.grade}), Entry=${d.plan.entry} (${d.plan.entryType}), SL cấu trúc=${d.plan.sl} (${d.plan.slPct}%), TP1=${d.plan.tp1}, TP2=${d.plan.tp2}.`;
-
       if (cfg.gem) {
         try {
           const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${cfg.gem}`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({contents:[{parts:[{text:prompt}]}]}) });
@@ -581,8 +794,7 @@
           if (txt) { document.getElementById('aiEngine').textContent = 'Bộ máy: OpenAI GPT-4o-mini'; out.textContent = txt; return; }
         } catch {}
       }
-
-      document.getElementById('aiEngine').textContent = 'Bộ máy: AI Định lượng v3 (Miễn phí)';
+      document.getElementById('aiEngine').textContent = 'Bộ máy: AI Định lượng v3.1 (Miễn phí)';
       const warnTxt = d.conf.warnings.length ? '\n• Lưu ý đặc biệt: ' + d.conf.warnings.join(' ') : '';
       out.textContent =
 `1) Bối cảnh ${d.symbol} @ $${d.price}:
@@ -601,7 +813,6 @@
 • Xem khối lượng lệnh & đòn bẩy an toàn ở ô "🛡️ Máy tính quản trị vốn" (khuyến nghị rủi ro 1%/lệnh). Tránh giao dịch sát giờ ra tin FED/CPI.`;
     };
 
-    // Tab 3: Kiểm thử 1.000 nến (lọc ADX >= 18 + SL cấu trúc + phí/trượt giá 0.12%)
     document.getElementById('runBtBtn').onclick = async () => {
       document.getElementById('btSum').innerHTML = '<div class="hk">⏳ Đang tải 1.000 nến 1 giờ (~42 ngày) từ OKX...</div>';
       document.getElementById('btList').innerHTML = '';
@@ -609,7 +820,7 @@
       const cl = cs.map(c=>c.close), e9=ema(cl,9), e21=ema(cl,21), e50=ema(cl,50), a=atr(cs,14), r=rsi(cl,14), adx=adxSeries(cs,14);
       let eq=100, peak=100, maxDd=0, gp=0, gl=0, trades=[];
       for (let i=55; i<cs.length-3; i++) {
-        if (adx[i] < 18) continue; // Bỏ qua thị trường đi ngang
+        if (adx[i] < 18) continue;
         const prevLo = Math.min(...cs.slice(i-12,i).map(x=>x.low)), prevHi = Math.max(...cs.slice(i-12,i).map(x=>x.high));
         const swLo = cs[i].low < prevLo && cl[i] > prevLo, swHi = cs[i].high > prevHi && cl[i] < prevHi;
         const bT = e9[i]>e21[i] && e21[i]>e50[i], sT = e9[i]<e21[i] && e21[i]<e50[i];
@@ -645,7 +856,6 @@
         trades.slice(-15).reverse().map(t=>`<div class="trow"><span>${t.dt}</span><span style="color:${t.side==='LONG'?'#4ade80':'#f87171'}">${t.side==='LONG'?'MUA':'BÁN'}</span><span>${t.entry}</span><span>${t.ex}</span><b style="color:${t.pnl>=0?'#4ade80':'#f87171'}">${t.pnl>=0?'+':''}${t.pnl}%</b></div>`).join('');
     };
 
-    // Tab 4: Quét 8 Coin
     document.getElementById('runScanBtn').onclick = async () => {
       const el = document.getElementById('scanList');
       el.innerHTML = '<div class="hk">⏳ Đang quét 8 đồng coin trực tiếp từ sàn OKX...</div>';
@@ -661,7 +871,6 @@
       el.querySelectorAll('.trow.click').forEach(r => r.onclick = () => { sym = r.dataset.s; document.getElementById('sym').value = sym; refresh(); });
     };
 
-    // Tab 5: Nhật ký kèo
     const getTracked = () => JSON.parse(localStorage.getItem('smc_tracker') || '[]');
     const setTracked = arr => localStorage.setItem('smc_tracker', JSON.stringify(arr));
     function evalTracker(symbol, price) {
@@ -704,7 +913,6 @@
     };
     document.getElementById('clearSigBtn').onclick = () => { setTracked([]); renderTracker(); };
 
-    // Cài đặt
     const modal = document.getElementById('cfgModal');
     document.getElementById('cfgBtn').onclick = () => {
       const c = JSON.parse(localStorage.getItem('smc_cfg') || '{}');
@@ -730,7 +938,7 @@
     document.getElementById('testCfg').onclick = async () => {
       const c = JSON.parse(localStorage.getItem('smc_cfg') || '{}');
       const d = lastSnap;
-      const txt = d ? `⚡ BÁO ĐỘNG SMC v3\nCặp: ${d.symbol} @ $${d.price}\nĐiểm: ${d.conf.score}/100 (${d.conf.grade})\nVào: ${d.plan.entry} | SL: ${d.plan.sl} | TP1: ${d.plan.tp1}` : '⚡ Tin nhắn thử từ BTC SMC Pro v3';
+      const txt = d ? `⚡ BÁO ĐỘNG SMC v3.1\nCặp: ${d.symbol} @ $${d.price}\nĐiểm: ${d.conf.score}/100 (${d.conf.grade})\nVào: ${d.plan.entry} | SL: ${d.plan.sl} | TP1: ${d.plan.tp1}` : '⚡ Tin nhắn thử từ BTC SMC Pro v3.1';
       let tg = 'Chưa cấu hình', dc = 'Chưa cấu hình';
       if (c.tgTok && c.tgChat) {
         try { const r = await fetch(`https://api.telegram.org/bot${c.tgTok}/sendMessage`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({chat_id:c.tgChat, text:txt}) }); tg = r.ok ? 'Đã gửi' : 'Lỗi '+r.status; } catch { tg = 'Lỗi mạng'; }

@@ -224,11 +224,10 @@ function renderSnapshot(data: DashboardSnapshot) {
   ];
 
   setBiasPill('hms-bias', data.hms.bias);
-  document.getElementById('hud-hms')!.innerHTML = `
-    <div class="hud-title">CẤU TRÚC VI MÔ</div>
+  document.getElementById('hud-hms-body')!.innerHTML = `
     <div class="hud-row"><span class="hud-k">Dòng tiền:</span><span class="hud-v">${vi(data.hms.hud.flow)}</span></div>
     <div class="hud-row"><span class="hud-k">Cấu trúc:</span><span class="hud-v">${vi(data.hms.hud.struct)}</span></div>
-    <div class="hud-row"><span class="hud-k">Vùng OB/FVG:</span><span class="hud-v">${data.hms.hud.obCount} / ${data.hms.hud.fvgCount}</span></div>
+    <div class="hud-row"><span class="hud-k tip" data-tip="OB">Vùng OB/FVG:</span><span class="hud-v">${data.hms.hud.obCount} / ${data.hms.hud.fvgCount}</span></div>
     <div class="hud-row"><span class="hud-k">Phân kỳ:</span><span class="hud-v">${vi(data.hms.hud.diverg)}</span></div>
   `;
 
@@ -246,11 +245,10 @@ function renderSnapshot(data: DashboardSnapshot) {
     })
   );
   setBiasPill('liq-bias', data.liq.bias);
-  document.getElementById('hud-liq')!.innerHTML = `
-    <div class="hud-title">THANH KHOẢN · ${data.liq.hud.totalZones} VÙNG</div>
-    <div class="hud-row"><span class="hud-k">Đỉnh/Đáy SMC:</span><span class="hud-v">${data.liq.hud.pivots} / ${data.liq.hud.smcPools}</span></div>
+  document.getElementById('hud-liq-body')!.innerHTML = `
+    <div class="hud-row"><span class="hud-k tip" data-tip="LIQ">Sống / Đã quét:</span><span class="hud-v">${data.liq.hud.livePools} / ${data.liq.hud.sweptPools}</span></div>
+    <div class="hud-row"><span class="hud-k tip" data-tip="ATR">Biên độ ATR:</span><span class="hud-v">${data.liq.hud.atr}</span></div>
     <div class="hud-row"><span class="hud-k">Trong 1 ATR:</span><span class="hud-v">Đỉnh:${data.liq.hud.buckets.lt1.highs} Đáy:${data.liq.hud.buckets.lt1.lows}</span></div>
-    <div class="hud-row"><span class="hud-k">Sống / Đã quét:</span><span class="hud-v">${data.liq.hud.livePools} / ${data.liq.hud.sweptPools}</span></div>
   `;
 
   // Khung 3: Sóng thị trường
@@ -268,10 +266,10 @@ function renderSnapshot(data: DashboardSnapshot) {
   const mtfHtml = data.waves.mtf
     .map((m) => `<div><div style="color:#8b9bb4">${vi(m.tf)}</div><div style="color:${m.trend === '+' ? '#4ade80' : '#f87171'};font-weight:700">${m.trend === '+' ? '▲' : '▼'}</div><div>${vi(m.reversal)}</div></div>`)
     .join('');
-  document.getElementById('hud-waves')!.innerHTML = `
-    <div class="hud-title">SÓNG THỊ TRƯỜNG</div>
+  document.getElementById('hud-waves-body')!.innerHTML = `
     <div class="hud-row"><span class="hud-k">Đánh giá:</span><span class="hud-v">${vi(data.waves.hud.waveRating)}</span></div>
-    <div class="hud-row"><span class="hud-k">Biến động / Nén:</span><span class="hud-v">${data.waves.hud.volatility}% · ${data.waves.hud.consolidation}</span></div>
+    <div class="hud-row"><span class="hud-k tip" data-tip="ADX">Sức mạnh ADX:</span><span class="hud-v">${(data.waves.hud as any).adx ?? '--'}</span></div>
+    <div class="hud-row"><span class="hud-k tip" data-tip="RSI">Chỉ số RSI 1g:</span><span class="hud-v">${data.waves.hud.rsi}</span></div>
     <div class="mtf-table">${mtfHtml}</div>
   `;
 
@@ -540,6 +538,108 @@ document.getElementById('refresh-btn')!.addEventListener('click', () => fetchOnc
 document.getElementById('sound-toggle')!.addEventListener('click', (e) => {
   soundEnabled = !soundEnabled;
   (e.target as HTMLButtonElement).textContent = `🔔 Âm thanh: ${soundEnabled ? 'BẬT' : 'TẮT'}`;
+});
+
+// Từ điển thuật ngữ + Tooltip + Kéo thả/Thu gọn HUD
+const TIPS: Record<string, { title: string; desc: string; adv: string }> = {
+  ADX: { title: 'ADX — Sức mạnh xu hướng (0–100)', desc: 'Đo xem giá đang chạy mạnh hay đi ngang (KHÔNG chỉ hướng tăng/giảm).', adv: '👉 Dưới 18: đi ngang (đứng ngoài). 18–28: có sóng. Trên 28: xu hướng mạnh, chỉ đánh thuận chiều.' },
+  ATR: { title: 'ATR — Biên độ dao động trung bình', desc: 'Cho biết trung bình mỗi cây nến dao động bao nhiêu USD.', adv: '👉 ATR cao nghĩa là giá giật mạnh → đặt Cắt lỗ rộng hơn và giảm đòn bẩy.' },
+  OB: { title: 'OB (Order Block) — Khối lệnh cá mập', desc: 'Vùng giá dòng tiền lớn từng gom mua mạnh hoặc xả bán mạnh.', adv: '👉 Nên chờ giá hồi về vùng OB rồi mới vào lệnh thay vì mua đuổi.' },
+  FVG: { title: 'FVG (Fair Value Gap) — Khoảng trống giá', desc: 'Khoảng trống mất cân bằng khi giá chạy quá nhanh qua 3 cây nến.', adv: '👉 Giá thường quay lại lấp FVG trước khi chạy tiếp.' },
+  RSI: { title: 'RSI — Chỉ số sức mạnh tương đối (0–100)', desc: 'Đo thị trường đang quá nóng hay quá lạnh.', adv: '👉 Trên 70 là quá mua (hạn chế mua đuổi); dưới 30 là quá bán (hạn chế bán đuổi).' },
+  LIQ: { title: 'Vùng thanh khoản & Quét thanh khoản', desc: 'Nơi tập trung nhiều lệnh Cắt lỗ của đám đông trên đỉnh/dưới đáy cũ.', adv: '👉 Cá mập hay đẩy vượt đỉnh/đáy cũ quét SL rồi mới đảo chiều thật.' },
+  FUNDING: { title: 'Phí Funding (Futures)', desc: 'Phí giữa phe Long và Short trên hợp đồng tương lai.', adv: '👉 Dương cao (>0.03%) = quá đông Long (dễ rũ giảm); Âm sâu (<-0.01%) = quá đông Short (dễ kéo tăng).' },
+  LS: { title: 'Tỷ lệ Long / Short', desc: 'Tỷ lệ số tài khoản đặt Tăng chia cho số tài khoản đặt Giảm.', adv: '👉 Quá lệch (>1.8 hoặc <0.75) thường dễ bị quét ngược chiều đám đông.' },
+  RR: { title: 'Cắt lỗ (SL) · Chốt lời (TP) · R:R', desc: 'Tỷ lệ giữa số tiền thắng so với số tiền mất nếu thua.', adv: '👉 Chọn kèo R:R ≥ 1:1.8 để chỉ cần thắng 45–50% vẫn có lãi.' },
+};
+
+const tipEl = document.getElementById('tooltip')!;
+function showTip(key: string, x: number, y: number) {
+  const t = TIPS[key];
+  if (!t) return;
+  tipEl.innerHTML = `<b>${t.title}</b><div>${t.desc}</div><div style="color:#4ade80;margin-top:4px">${t.adv}</div>`;
+  tipEl.style.display = 'block';
+  const left = Math.min(window.innerWidth - tipEl.offsetWidth - 10, Math.max(10, x + 12));
+  const top = y + tipEl.offsetHeight + 16 > window.innerHeight ? Math.max(10, y - tipEl.offsetHeight - 12) : y + 14;
+  tipEl.style.left = `${left}px`;
+  tipEl.style.top = `${top}px`;
+}
+document.addEventListener('mousemove', (e) => {
+  const target = (e.target as HTMLElement)?.closest('[data-tip]') as HTMLElement | null;
+  if (target?.dataset.tip) showTip(target.dataset.tip, e.clientX, e.clientY);
+  else tipEl.style.display = 'none';
+});
+
+const glossModal = document.getElementById('gloss-modal')!;
+document.getElementById('gloss-body')!.innerHTML = Object.values(TIPS)
+  .map((t) => `<div class="gitem"><b>${t.title}</b><div>${t.desc}</div><span class="adv">${t.adv}</span></div>`)
+  .join('');
+document.getElementById('gloss-btn')!.addEventListener('click', () => glossModal.classList.remove('hidden'));
+document.getElementById('close-gloss')!.addEventListener('click', () => glossModal.classList.add('hidden'));
+
+document.querySelectorAll<HTMLElement>('.hud-overlay').forEach((hud) => {
+  const id = hud.dataset.hudId || 'hud';
+  const bar = hud.querySelector('.hud-bar') as HTMLElement;
+  const minBtn = hud.querySelector('.hud-min') as HTMLButtonElement;
+  const parent = hud.parentElement!;
+
+  const saved = JSON.parse(localStorage.getItem('smc_hud_' + id) || 'null');
+  if (saved) {
+    if (saved.left != null && saved.top != null) {
+      hud.style.right = 'auto';
+      hud.style.left = `${saved.left}px`;
+      hud.style.top = `${saved.top}px`;
+    }
+    if (saved.collapsed) {
+      hud.classList.add('collapsed');
+      minBtn.textContent = '+';
+    }
+  }
+  const save = () =>
+    localStorage.setItem(
+      'smc_hud_' + id,
+      JSON.stringify({
+        left: hud.style.left ? parseInt(hud.style.left, 10) : null,
+        top: hud.style.top ? parseInt(hud.style.top, 10) : null,
+        collapsed: hud.classList.contains('collapsed'),
+      })
+    );
+  minBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    hud.classList.toggle('collapsed');
+    minBtn.textContent = hud.classList.contains('collapsed') ? '+' : '−';
+    save();
+  });
+
+  let dragging = false;
+  let offX = 0;
+  let offY = 0;
+  const start = (cx: number, cy: number) => {
+    dragging = true;
+    const r = hud.getBoundingClientRect();
+    const pr = parent.getBoundingClientRect();
+    hud.style.right = 'auto';
+    hud.style.left = `${r.left - pr.left}px`;
+    hud.style.top = `${r.top - pr.top}px`;
+    offX = cx - r.left;
+    offY = cy - r.top;
+  };
+  const move = (cx: number, cy: number) => {
+    if (!dragging) return;
+    const pr = parent.getBoundingClientRect();
+    const nx = Math.max(4, Math.min(Math.max(0, pr.width - hud.offsetWidth - 4), cx - pr.left - offX));
+    const ny = Math.max(4, Math.min(Math.max(0, pr.height - hud.offsetHeight - 4), cy - pr.top - offY));
+    hud.style.left = `${Math.round(nx)}px`;
+    hud.style.top = `${Math.round(ny)}px`;
+  };
+  const end = () => { if (dragging) { dragging = false; save(); } };
+
+  bar.addEventListener('mousedown', (e) => { if (e.target !== minBtn) start(e.clientX, e.clientY); });
+  window.addEventListener('mousemove', (e) => move(e.clientX, e.clientY));
+  window.addEventListener('mouseup', end);
+  bar.addEventListener('touchstart', (e) => { if (e.target !== minBtn) start(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+  window.addEventListener('touchmove', (e) => { if (dragging) move(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+  window.addEventListener('touchend', end);
 });
 
 fetchOnce().then(connectWs);

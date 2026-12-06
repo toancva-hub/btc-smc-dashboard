@@ -6,9 +6,10 @@
     <title>BTC SMC Pro · Bảng Phân Tích Crypto Thông Minh</title>
   </head>
   <body>
+    <div id="tooltip"></div>
     <header class="topbar">
       <div class="topbar-left">
-        <span class="logo-badge">SMC PRO</span>
+        <span class="logo-badge">SMC PRO v3.1</span>
         <select id="symbol-select" class="symbol-select">
           <option value="BTC-USDT" selected>BTC/USDT · Sàn OKX</option>
           <option value="ETH-USDT">ETH/USDT · Sàn OKX</option>
@@ -24,13 +25,14 @@
           <span id="live-change" class="price-chg">--</span>
         </div>
         <div id="deriv-strip" class="deriv-strip">
-          <span>Phí Funding: <b id="deriv-fr">--</b></span>
-          <span>Tỷ lệ Long/Short: <b id="deriv-ls">--</b></span>
+          <span class="tip" data-tip="FUNDING">Phí Funding: <b id="deriv-fr">--</b></span>
+          <span class="tip" data-tip="LS">Tỷ lệ Long/Short: <b id="deriv-ls">--</b></span>
           <span id="deriv-sent" class="tf-badge">--</span>
         </div>
       </div>
       <div class="topbar-right">
         <span id="ws-status" class="status-pill">ĐANG KẾT NỐI</span>
+        <button id="gloss-btn" class="btn">📖 Thuật ngữ</button>
         <button id="sound-toggle" class="btn">🔔 Âm thanh: BẬT</button>
         <button id="settings-btn" class="btn">⚙️ Cài đặt</button>
         <button id="refresh-btn" class="btn" title="Tải lại">↻ Làm mới</button>
@@ -46,14 +48,17 @@
       <section class="panel">
         <div class="panel-header">
           <div>
-            <span class="panel-title">Cấu trúc thị trường (HMS) · Vùng OB / FVG</span>
+            <span class="panel-title">Cấu trúc thị trường · <span class="tip" data-tip="OB">OB</span> / <span class="tip" data-tip="FVG">FVG</span></span>
             <span class="tf-badge">1 Ngày</span>
           </div>
           <span id="hms-bias" class="bias-pill">--</span>
         </div>
         <div class="chart-wrap">
           <div id="chart-hms" class="chart-box"></div>
-          <div id="hud-hms" class="hud-overlay hud-right"></div>
+          <div id="hud-hms" class="hud-overlay hud-right" data-hud-id="hms">
+            <div class="hud-bar"><span class="hud-title">⋮⋮ CẤU TRÚC 1 NGÀY (40đ)</span><button class="hud-min" title="Thu nhỏ / Mở rộng">−</button></div>
+            <div class="hud-body" id="hud-hms-body"></div>
+          </div>
         </div>
       </section>
 
@@ -61,14 +66,17 @@
       <section class="panel">
         <div class="panel-header">
           <div>
-            <span class="panel-title">Bản đồ vùng thanh khoản (SMC)</span>
+            <span class="panel-title"><span class="tip" data-tip="LIQ">Bản đồ vùng thanh khoản (SMC)</span></span>
             <span class="tf-badge">5 Phút</span>
           </div>
           <span id="liq-bias" class="bias-pill">--</span>
         </div>
         <div class="chart-wrap">
           <div id="chart-liq" class="chart-box"></div>
-          <div id="hud-liq" class="hud-overlay hud-right"></div>
+          <div id="hud-liq" class="hud-overlay hud-right" data-hud-id="liq">
+            <div class="hud-bar"><span class="hud-title">⋮⋮ THANH KHOẢN 5p (10đ)</span><button class="hud-min" title="Thu nhỏ / Mở rộng">−</button></div>
+            <div class="hud-body" id="hud-liq-body"></div>
+          </div>
         </div>
       </section>
 
@@ -76,14 +84,17 @@
       <section class="panel">
         <div class="panel-header">
           <div>
-            <span class="panel-title">Sóng thị trường & Bộ lọc đa khung</span>
+            <span class="panel-title">Sóng thị trường & Bộ lọc <span class="tip" data-tip="ADX">ADX</span></span>
             <span class="tf-badge">1 Giờ</span>
           </div>
           <span id="waves-bias" class="bias-pill">--</span>
         </div>
         <div class="chart-wrap">
           <div id="chart-waves" class="chart-box"></div>
-          <div id="hud-waves" class="hud-overlay hud-right"></div>
+          <div id="hud-waves" class="hud-overlay hud-right" data-hud-id="waves">
+            <div class="hud-bar"><span class="hud-title">⋮⋮ SÓNG 1 GIỜ (30đ)</span><button class="hud-min" title="Thu nhỏ / Mở rộng">−</button></div>
+            <div class="hud-body" id="hud-waves-body"></div>
+          </div>
         </div>
       </section>
 
@@ -167,6 +178,17 @@
         </div>
       </section>
     </main>
+
+    <!-- Cửa sổ Từ điển thuật ngữ -->
+    <div id="gloss-modal" class="modal hidden">
+      <div class="modal-card" style="max-width:520px;max-height:85vh;display:flex;flex-direction:column">
+        <div class="modal-head">
+          <span>📖 Từ điển thuật ngữ & Lời khuyên thực chiến</span>
+          <button id="close-gloss" class="btn">✕</button>
+        </div>
+        <div id="gloss-body" class="modal-body" style="overflow-y:auto"></div>
+      </div>
+    </div>
 
     <!-- Cửa sổ Cài đặt -->
     <div id="settings-modal" class="modal hidden">
