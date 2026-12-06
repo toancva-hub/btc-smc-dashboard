@@ -90,6 +90,23 @@
     .gitem { background:#0b0e14; border:1px solid var(--border); border-radius:7px; padding:8px 10px; line-height:1.5; }
     .gitem b { color:#38bdf8; }
     .gitem .adv { color:#4ade80; display:block; margin-top:2px; font-size:11px; }
+
+    /* Chế độ Android Box TV (Màn hình lớn nhìn xa 2-3m + Remote D-pad) */
+    button:focus-visible, select:focus-visible, input:focus-visible { outline:2px solid #38bdf8; outline-offset:2px; }
+    .tv-bar { display:none; padding:5px 14px; background:#0d1322; border-top:1px solid #1e2738; color:#94a3b8; font-size:12px; justify-content:space-between; align-items:center; flex-shrink:0; }
+    body.tv-mode .tv-bar { display:flex; }
+    body.tv-mode .topbar { min-height:58px; padding:6px 16px; }
+    body.tv-mode .price { font-size:24px; }
+    body.tv-mode .chg { font-size:16px; }
+    body.tv-mode .phead { font-size:15px; padding:8px 12px; }
+    body.tv-mode .pill, body.tv-mode .tf { font-size:13px; padding:3px 9px; }
+    body.tv-mode .hud { font-size:13px; min-width:195px; }
+    body.tv-mode .term { font-size:14px; }
+    body.tv-mode .pcell b { font-size:15px; }
+    body.tv-mode .pcell span { font-size:11px; }
+    body.tv-mode .tab-btn { font-size:13px; padding:5px 10px; }
+    body.tv-mode .log-item { font-size:13px; }
+    body.tv-mode .btn-tv-on { background:linear-gradient(135deg,#059669,#0284c7); color:#fff; border-color:transparent; font-weight:700; }
   </style>
 </head>
 <body>
@@ -97,7 +114,7 @@
 
   <header class="topbar">
     <div class="row">
-      <span class="logo">SMC PRO v3.1</span>
+      <span class="logo">SMC PRO v3.2</span>
       <select id="sym">
         <option value="BTC-USDT" selected>BTC/USDT · Sàn OKX</option>
         <option value="ETH-USDT">ETH/USDT · Sàn OKX</option>
@@ -118,6 +135,8 @@
     </div>
     <div class="row">
       <span id="status" class="pill live">ĐANG TẢI...</span>
+      <button id="tvBtn">📺 Chế độ TV</button>
+      <button id="rotBtn">🔄 Tự xoay: TẮT</button>
       <button id="glossBtn">📖 Thuật ngữ</button>
       <button id="soundBtn">🔔 Âm thanh: BẬT</button>
       <button id="cfgBtn">⚙️ Cài đặt</button>
@@ -958,8 +977,117 @@
     document.getElementById('refreshBtn').onclick = refresh;
     document.getElementById('soundBtn').onclick = e => { soundOn = !soundOn; e.target.textContent = `🔔 Âm thanh: ${soundOn?'BẬT':'TẮT'}`; };
 
+    // Chế độ Android Box TV: Phóng to 10-foot UI + Toàn màn hình + WakeLock + Remote D-pad + Tự xoay vòng coin
+    let tvMode = false, autoRot = false, rotSec = 30, wakeLock = null;
+    const TAB_KEYS = ['signals', 'ai', 'backtest', 'scanner', 'tracker'];
+    let curTabIdx = 0;
+
+    async function requestWakeLock() {
+      try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch {}
+    }
+    function releaseWakeLock() {
+      try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch {}
+    }
+
+    function setTvMode(on, askFs = false) {
+      tvMode = on;
+      document.body.classList.toggle('tv-mode', on);
+      const btn = document.getElementById('tvBtn');
+      btn.textContent = on ? '📺 TV: BẬT' : '📺 Chế độ TV';
+      btn.classList.toggle('btn-tv-on', on);
+      localStorage.setItem('smc_tv_mode', on ? '1' : '0');
+      if (on) {
+        requestWakeLock();
+        if (askFs && !document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        }
+      } else {
+        releaseWakeLock();
+        if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+      }
+    }
+
+    function setAutoRotate(on) {
+      autoRot = on;
+      rotSec = 30;
+      const btn = document.getElementById('rotBtn');
+      btn.classList.toggle('btn-tv-on', on);
+      btn.textContent = on ? `🔄 Tự xoay: ${rotSec}s` : '🔄 Tự xoay: TẮT';
+      localStorage.setItem('smc_tv_rot', on ? '1' : '0');
+    }
+
+    function switchSymbolByOffset(delta) {
+      const idx = WATCHLIST.indexOf(sym);
+      const next = WATCHLIST[(idx + delta + WATCHLIST.length) % WATCHLIST.length];
+      sym = next;
+      document.getElementById('sym').value = sym;
+      lastAlert = '';
+      rotSec = 30;
+      refresh();
+    }
+
+    function switchTabByIdx(idx) {
+      curTabIdx = (idx + TAB_KEYS.length) % TAB_KEYS.length;
+      const key = TAB_KEYS[curTabIdx];
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === key));
+      document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + key));
+      if (key === 'tracker') renderTracker();
+    }
+
+    document.getElementById('tvBtn').onclick = () => setTvMode(!tvMode, true);
+    document.getElementById('rotBtn').onclick = () => setAutoRotate(!autoRot);
+
+    // Điều khiển bằng Remote TV (D-pad / Bàn phím)
+    document.addEventListener('keydown', e => {
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.key === 'Escape') {
+        document.getElementById('cfgModal').classList.remove('open');
+        document.getElementById('glossModal').classList.remove('open');
+        return;
+      }
+      if (e.key === 'ArrowRight') { e.preventDefault(); switchSymbolByOffset(1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); switchSymbolByOffset(-1); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); switchTabByIdx(curTabIdx + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); switchTabByIdx(curTabIdx - 1); }
+      else if (e.key >= '1' && e.key <= '8') {
+        const target = WATCHLIST[Number(e.key) - 1];
+        if (target) { sym = target; document.getElementById('sym').value = sym; rotSec = 30; refresh(); }
+      } else if (e.key === '0' || e.key === 'r' || e.key === 'R') {
+        setAutoRotate(!autoRot);
+      } else if (e.key === 'm' || e.key === 'M') {
+        document.getElementById('soundBtn').click();
+      } else if (e.key === 'f' || e.key === 'F') {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+        else document.exitFullscreen?.().catch(() => {});
+      }
+    });
+
+    // Bộ đếm tự xoay vòng coin (30 giây / coin)
+    setInterval(() => {
+      if (!autoRot) return;
+      rotSec--;
+      if (rotSec <= 0) {
+        switchSymbolByOffset(1);
+      }
+      document.getElementById('rotBtn').textContent = `🔄 Tự xoay: ${rotSec}s`;
+    }, 1000);
+
+    // Tự bật Chế độ TV nếu mở link có ?tv=1 hoặc đã bật trước đó
+    const urlParams = new URLSearchParams(location.search);
+    if (urlParams.get('tv') === '1' || localStorage.getItem('smc_tv_mode') === '1') {
+      setTvMode(true, false);
+    }
+    if (urlParams.get('rotate') === '1' || localStorage.getItem('smc_tv_rot') === '1') {
+      setAutoRotate(true);
+    }
+
     refresh();
     setInterval(refresh, 5000);
   </script>
+  <footer class="tv-bar">
+    <span>🎮 Remote TV: <b>◀ / ▶</b> Đổi coin · <b>▲ / ▼</b> Đổi Tab · <b>1–8</b> Chọn nhanh coin · <b>0</b> Tự xoay 30s · <b>F</b> Toàn màn hình · <b>M</b> Âm thanh</span>
+    <span>BTC SMC Pro v3.2 · Android TV Mode</span>
+  </footer>
 </body>
 </html>
