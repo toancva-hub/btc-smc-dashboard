@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>BTC SMC Pro · Bảng Phân Tích Crypto Thông Minh</title>
-    <script type="module" crossorigin src="/assets/index-CyI0pUYX.js"></script>
+    <script type="module" crossorigin src="/assets/index-Cirj1XDb.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-t18tuXl8.css">
   </head>
   <body>
@@ -103,11 +103,24 @@
         </div>
 
         <div class="terminal-body">
-          <!-- Tab 1: Tín hiệu & Kế hoạch giao dịch -->
+          <!-- Tab 1: Tín hiệu & Kế hoạch giao dịch + Quản trị vốn -->
           <div id="tab-signals" class="tab-pane active">
             <div id="trade-plan-card" class="plan-card"></div>
+            <div class="plan-card" style="background:rgba(34,197,94,0.05);border-color:rgba(34,197,94,0.28)">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                <b style="color:#4ade80">🛡️ MÁY TÍNH QUẢN TRỊ VỐN</b>
+                <div style="display:flex;gap:6px;align-items:center">
+                  <span class="hud-k">Vốn ($):</span>
+                  <input id="risk-capital" type="number" value="1000" min="10" step="100" style="width:72px;background:#0b0e14;color:#e2e8f0;border:1px solid #1e2738;border-radius:4px;padding:2px 5px;font-size:11px" />
+                  <span class="hud-k">Rủi ro (%):</span>
+                  <input id="risk-pct" type="number" value="1" min="0.2" max="10" step="0.2" style="width:52px;background:#0b0e14;color:#e2e8f0;border:1px solid #1e2738;border-radius:4px;padding:2px 5px;font-size:11px" />
+                </div>
+              </div>
+              <div id="risk-output" class="plan-grid"></div>
+              <div id="risk-warn" class="hud-k" style="margin-top:4px;color:#f59e0b"></div>
+            </div>
             <div class="confluence-section">
-              <div class="section-label">ĐIỂM HỢP LƯU TỔNG HỢP (0–100) · 5 YẾU TỐ</div>
+              <div class="section-label">ĐIỂM HỢP LƯU PHÂN TẦNG (1N=40 · 1g=30 · OB=15 · 5p=10 · Phái sinh=5)</div>
               <div id="confluence-bars" class="confluence-bars"></div>
             </div>
             <div class="log-section">
@@ -125,11 +138,11 @@
             <pre id="ai-output" class="ai-box">Bấm "🤖 AI Đọc kèo ngay" để hệ thống tổng hợp dữ liệu 3 khung thời gian + Vùng OB/FVG + Dòng tiền Futures thành kế hoạch giao dịch chi tiết bằng tiếng Việt.</pre>
           </div>
 
-          <!-- Tab 3: Kiểm thử lịch sử (Backtest) -->
+          <!-- Tab 3: Kiểm thử lịch sử 1000 nến -->
           <div id="tab-backtest" class="tab-pane">
             <div class="pane-actions">
-              <button id="run-bt-btn" class="btn btn-primary">📊 Chạy kiểm thử 300 nến (1 Giờ)</button>
-              <span id="bt-meta" class="hud-k">Đã trừ phí sàn 0.08% · Mục tiêu R:R 1:1.8</span>
+              <button id="run-bt-btn" class="btn btn-primary">📊 Chạy kiểm thử 1.000 nến (1 Giờ)</button>
+              <span id="bt-meta" class="hud-k">Lọc ADX ≥ 18 · Trừ phí & trượt giá 0.12%</span>
             </div>
             <div id="bt-summary" class="stat-grid"></div>
             <div id="bt-trades" class="mini-table"></div>

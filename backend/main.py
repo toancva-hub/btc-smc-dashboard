@@ -151,7 +151,7 @@ class SettingsPayload(BaseModel):
 
 @app.get("/api/health")
 async def health() -> Dict[str, str]:
-    return {"status": "ok", "version": "2.0.0"}
+    return {"status": "ok", "version": "3.0.0"}
 
 
 @app.get("/api/dashboard")
@@ -170,7 +170,7 @@ async def ai_analyze(symbol: str = Query(default="BTC-USDT")) -> Dict[str, Any]:
 async def get_backtest(
     symbol: str = Query(default="BTC-USDT"),
     timeframe: str = Query(default="1h"),
-    bars: int = Query(default=300),
+    bars: int = Query(default=1000),
 ) -> Dict[str, Any]:
     return await run_backtest(symbol=symbol, timeframe=timeframe, bars=bars)
 

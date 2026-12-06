@@ -1,4 +1,4 @@
-"""Upgraded SMC & Quantitative Indicator Engine using smartmoneyconcepts (OB, FVG, Liquidity, Waves, Confluence 0-100)."""
+"""v3.0 Quantitative SMC Engine: ADX Regime Filter, Hierarchical Timeframe Weights, Structural Entry/SL, and Risk-First Trade Plan."""
 
 from __future__ import annotations
 
@@ -32,6 +32,20 @@ def _atr(df: pd.DataFrame, period: int = 14) -> pd.Series:
     return tr.ewm(alpha=1 / period, min_periods=1, adjust=False).mean()
 
 
+def _adx(df: pd.DataFrame, period: int = 14) -> pd.Series:
+    """Compute Wilder ADX(14) to distinguish Trending vs Sideway/Choppy regimes."""
+    up_move = df["high"].diff()
+    down_move = -df["low"].diff()
+    plus_dm = np.where((up_move > down_move) & (up_move > 0), up_move, 0.0)
+    minus_dm = np.where((down_move > up_move) & (down_move > 0), down_move, 0.0)
+
+    atr = _atr(df, period).replace(0, np.nan)
+    plus_di = 100.0 * pd.Series(plus_dm, index=df.index).ewm(alpha=1 / period, adjust=False).mean() / atr
+    minus_di = 100.0 * pd.Series(minus_dm, index=df.index).ewm(alpha=1 / period, adjust=False).mean() / atr
+    dx = (100.0 * (plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, np.nan)).fillna(0.0)
+    return dx.ewm(alpha=1 / period, adjust=False).mean().fillna(20.0)
+
+
 def _fmt_price(val: float) -> float:
     return round(val, 4 if abs(val) < 5 else 2)
 
@@ -63,7 +77,6 @@ def compute_hms_microstructure(df: pd.DataFrame) -> Dict[str, Any]:
     ema_slow = _ema(df["close"], 50)
     rsi = _rsi(df["close"], 14)
 
-    # Extract active (unmitigated) Order Blocks
     order_blocks: List[Dict[str, Any]] = []
     if ob_df is not None and "OB" in ob_df.columns:
         for i in range(len(df)):
@@ -83,7 +96,6 @@ def compute_hms_microstructure(df: pd.DataFrame) -> Dict[str, Any]:
                 )
     order_blocks = order_blocks[-4:]
 
-    # Extract active (unmitigated) Fair Value Gaps
     fvgs: List[Dict[str, Any]] = []
     if fvg_df is not None and "FVG" in fvg_df.columns:
         for i in range(len(df)):
@@ -103,7 +115,6 @@ def compute_hms_microstructure(df: pd.DataFrame) -> Dict[str, Any]:
                 )
     fvgs = fvgs[-4:]
 
-    # Swing & BOS/CHoCH markers
     markers: List[Dict[str, Any]] = []
     for i in range(len(df)):
         hl = swing["HighLow"].iloc[i]
@@ -146,42 +157,21 @@ def compute_hms_microstructure(df: pd.DataFrame) -> Dict[str, Any]:
     last_slow = float(ema_slow.iloc[-1])
     last_rsi = float(rsi.iloc[-1])
 
-    if last_fast > last_mid * 1.002:
-        flow = "BULLISH"
-    elif last_fast < last_mid * 0.998:
-        flow = "BEARISH"
-    else:
-        flow = "NEUTRAL"
-
-    if last_mid > last_slow:
-        struct = "TREND UP"
-    elif last_mid < last_slow:
-        struct = "TREND DOWN"
-    else:
-        struct = "RANGING"
+    flow = "BULLISH" if last_fast > last_mid * 1.002 else ("BEARISH" if last_fast < last_mid * 0.998 else "NEUTRAL")
+    struct = "TREND UP" if last_mid > last_slow else ("TREND DOWN" if last_mid < last_slow else "RANGING")
 
     vol_ma = float(df["volume"].tail(20).mean())
     last_vol = float(df["volume"].iloc[-1])
-    if last_vol > vol_ma * 1.25:
-        smart_money = "ACCUM" if df["close"].iloc[-1] >= df["open"].iloc[-1] else "DISTRIB"
-    else:
-        smart_money = "IDLE"
+    smart_money = ("ACCUM" if df["close"].iloc[-1] >= df["open"].iloc[-1] else "DISTRIB") if last_vol > vol_ma * 1.25 else "IDLE"
 
     atr_pct = float(_atr(df, 14).iloc[-1] / max(last_close, 1e-6) * 100.0)
     liquid = "HIGH" if atr_pct > 2.2 else ("MED" if atr_pct > 1.2 else "LOW")
 
     price_slope = float(df["close"].iloc[-1] - df["close"].iloc[-15]) if len(df) > 15 else 0.0
     rsi_slope = float(rsi.iloc[-1] - rsi.iloc[-15]) if len(df) > 15 else 0.0
-    if price_slope < 0 and rsi_slope > 3:
-        diverg = "BULL DIV"
-    elif price_slope > 0 and rsi_slope < -3:
-        diverg = "BEAR DIV"
-    else:
-        diverg = "NONE"
+    diverg = "BULL DIV" if (price_slope < 0 and rsi_slope > 3) else ("BEAR DIV" if (price_slope > 0 and rsi_slope < -3) else "NONE")
 
-    score = (1 if flow == "BULLISH" else (-1 if flow == "BEARISH" else 0)) + (
-        1 if struct == "TREND UP" else (-1 if struct == "TREND DOWN" else 0)
-    )
+    score = (1 if flow == "BULLISH" else (-1 if flow == "BEARISH" else 0)) + (1 if struct == "TREND UP" else (-1 if struct == "TREND DOWN" else 0))
     bias = "BULL" if score > 0 else ("BEAR" if score < 0 else "NEUTRAL")
 
     return {
@@ -221,15 +211,8 @@ def compute_liquidity_contour(df: pd.DataFrame) -> Dict[str, Any]:
 
     zones: List[Dict[str, Any]] = []
     sweeps: List[Dict[str, Any]] = []
-    buckets = {
-        "lt1": {"highs": 0, "lows": 0},
-        "1to3": {"highs": 0, "lows": 0},
-        "3to5": {"highs": 0, "lows": 0},
-    }
-
-    pivots_count = 0
-    live_pools = 0
-    swept_pools = 0
+    buckets = {"lt1": {"highs": 0, "lows": 0}, "1to3": {"highs": 0, "lows": 0}, "3to5": {"highs": 0, "lows": 0}}
+    pivots_count = live_pools = swept_pools = 0
 
     for i in range(len(df)):
         hl = swing["HighLow"].iloc[i]
@@ -255,32 +238,15 @@ def compute_liquidity_contour(df: pd.DataFrame) -> Dict[str, Any]:
         if is_swept:
             swept_pools += 1
             sweep_idx = swept_mask.idxmax()
-            sweeps.append(
-                {
-                    "time": int(df.loc[sweep_idx, "time"]),
-                    "side": side,
-                    "price": _fmt_price(lvl_f),
-                    "type": "SWEEP",
-                }
-            )
+            sweeps.append({"time": int(df.loc[sweep_idx, "time"]), "side": side, "price": _fmt_price(lvl_f), "type": "SWEEP"})
         else:
             live_pools += 1
 
         strength = int(max(20, min(95, round(100 - dist_atr * 14))))
-        zones.append(
-            {
-                "price": _fmt_price(lvl_f),
-                "side": side,
-                "swept": is_swept,
-                "distAtr": round(dist_atr, 2),
-                "strength": strength,
-                "time": int(df["time"].iloc[i]),
-            }
-        )
+        zones.append({"price": _fmt_price(lvl_f), "side": side, "swept": is_swept, "distAtr": round(dist_atr, 2), "strength": strength, "time": int(df["time"].iloc[i])})
 
     smc_pools = int(liq["Liquidity"].notna().sum()) if "Liquidity" in liq.columns else 0
     zones_sorted = sorted(zones, key=lambda z: (z["swept"], z["distAtr"]))[:10]
-
     recent_sweeps = sorted(sweeps, key=lambda s: s["time"])[-5:]
     bull_sweeps = sum(1 for s in recent_sweeps if s["side"] == "LOW")
     bear_sweeps = sum(1 for s in recent_sweeps if s["side"] == "HIGH")
@@ -306,9 +272,10 @@ def compute_liquidity_contour(df: pd.DataFrame) -> Dict[str, Any]:
 
 
 def compute_market_waves(df_1h: pd.DataFrame, mtf_dfs: Dict[str, pd.DataFrame]) -> Dict[str, Any]:
-    """Panel 3: Market Waves Pro (1h) + MTF Screener."""
+    """Panel 3: Market Waves Pro (1h) + ADX Regime Filter + MTF Screener."""
     ema_mid = _ema(df_1h["close"], 20)
     atr = _atr(df_1h, 14)
+    adx = _adx(df_1h, 14)
     upper = ema_mid + atr * 1.6
     lower = ema_mid - atr * 1.6
     rsi = _rsi(df_1h["close"], 14)
@@ -317,6 +284,11 @@ def compute_market_waves(df_1h: pd.DataFrame, mtf_dfs: Dict[str, pd.DataFrame]) 
     last_mid = float(ema_mid.iloc[-1])
     last_atr = float(atr.iloc[-1])
     last_rsi = float(rsi.iloc[-1])
+    last_adx = float(adx.iloc[-1])
+
+    # Structural swing high/low over last 20 1h bars for real SL placement
+    swing_high_20 = float(df_1h["high"].tail(20).max())
+    swing_low_20 = float(df_1h["low"].tail(20).min())
 
     rets = np.log(df_1h["close"] / df_1h["close"].shift(1)).dropna()
     volatility_pct = float(rets.tail(48).std() * np.sqrt(24 * 365) * 100.0) if len(rets) > 10 else 35.0
@@ -327,7 +299,12 @@ def compute_market_waves(df_1h: pd.DataFrame, mtf_dfs: Dict[str, pd.DataFrame]) 
     trend_score = int(max(0, min(10, round(5 + slope * 1.8))))
     pressure = int(max(0, min(10, round(last_rsi / 10.0))))
 
-    if trend_score >= 7 and last_close > last_mid:
+    regime = "SIDEWAY" if last_adx < 18.0 else ("STRONG_TREND" if last_adx >= 28.0 else "TRENDING")
+
+    if regime == "SIDEWAY":
+        wave_rating = "Neutral"
+        bias = "NEUTRAL"
+    elif trend_score >= 7 and last_close > last_mid:
         wave_rating = "Strong Buy"
         bias = "BULL"
     elif trend_score >= 6:
@@ -343,24 +320,13 @@ def compute_market_waves(df_1h: pd.DataFrame, mtf_dfs: Dict[str, pd.DataFrame]) 
         wave_rating = "Neutral"
         bias = "NEUTRAL"
 
-    if bias == "BEAR":
-        tp1 = _fmt_price(last_close - last_atr * 2.1)
-        tp2 = _fmt_price(last_close - last_atr * 3.4)
-        sl = _fmt_price(last_close + last_atr * 1.25)
-    else:
-        tp1 = _fmt_price(last_close + last_atr * 2.1)
-        tp2 = _fmt_price(last_close + last_atr * 3.4)
-        sl = _fmt_price(last_close - last_atr * 1.25)
-
     mtf_screener: List[Dict[str, Any]] = []
     for tf in ["5m", "15m", "1h", "4h", "1D"]:
         tdf = mtf_dfs.get(tf, df_1h)
         e9 = float(_ema(tdf["close"], 9).iloc[-1])
         e21 = float(_ema(tdf["close"], 21).iloc[-1])
         r = float(_rsi(tdf["close"], 14).iloc[-1])
-        trend = "+" if e9 >= e21 else "-"
-        reversal = "OB" if r > 68 else ("OS" if r < 32 else "-")
-        mtf_screener.append({"tf": tf, "trend": trend, "reversal": reversal, "rsi": round(r, 1)})
+        mtf_screener.append({"tf": tf, "trend": "+" if e9 >= e21 else "-", "reversal": "OB" if r > 68 else ("OS" if r < 32 else "-"), "rsi": round(r, 1)})
 
     return {
         "title": "Market Waves Pro",
@@ -371,7 +337,14 @@ def compute_market_waves(df_1h: pd.DataFrame, mtf_dfs: Dict[str, pd.DataFrame]) 
             "mid": [{"time": int(t), "value": _fmt_price(float(v))} for t, v in zip(df_1h["time"], ema_mid)],
             "lower": [{"time": int(t), "value": _fmt_price(float(v))} for t, v in zip(df_1h["time"], lower)],
         },
-        "levels": {"tp1": tp1, "tp2": tp2, "sl": sl, "atr": _fmt_price(last_atr)},
+        "levels": {
+            "atr": _fmt_price(last_atr),
+            "swingHigh20": _fmt_price(swing_high_20),
+            "swingLow20": _fmt_price(swing_low_20),
+            "tp1": _fmt_price(last_close + last_atr * 2.0),
+            "tp2": _fmt_price(last_close + last_atr * 3.2),
+            "sl": _fmt_price(last_close - last_atr * 1.2),
+        },
         "hud": {
             "volatility": round(volatility_pct, 2),
             "consolidation": consolidation,
@@ -379,6 +352,8 @@ def compute_market_waves(df_1h: pd.DataFrame, mtf_dfs: Dict[str, pd.DataFrame]) 
             "trendScore": trend_score,
             "pressure": pressure,
             "rsi": round(last_rsi, 1),
+            "adx": round(last_adx, 1),
+            "regime": regime,
         },
         "mtf": mtf_screener,
         "bias": bias,
@@ -392,69 +367,41 @@ def build_signal_engine(
     waves: Dict[str, Any],
     derivatives: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Panel 4: Weighted Confluence (0-100), Trade Plan (Entry/SL/TP/R:R), and Signal Log."""
+    """Panel 4: Hierarchical Confluence (1D=40, 1h=30, OB/FVG=15, 5m=10, Deriv=5) + ADX Sideway Gate + Structural Entry/SL."""
     derivatives = derivatives or {"fundingRatePct": 0.0, "longShortRatio": 1.0, "sentiment": "BALANCED", "edge": "NEUTRAL"}
     logs: List[Dict[str, Any]] = []
     now_str = datetime.now(timezone.utc).strftime("%H:%M")
 
     for sw in liq["recentSweeps"]:
         ts = datetime.fromtimestamp(sw["time"], tz=timezone.utc).strftime("%H:%M")
-        logs.append(
-            {
-                "time": ts,
-                "tag": "SWEEP",
-                "message": f"{sw['side']} {sw['price']:,.2f} taken",
-                "source": "contour 5m",
-                "severity": "bull" if sw["side"] == "LOW" else "bear",
-            }
-        )
-
-    live_zones = [z for z in liq["zones"] if not z["swept"]]
-    if live_zones:
-        top_z = live_zones[0]
-        logs.append(
-            {
-                "time": now_str,
-                "tag": "POOL",
-                "message": f"{top_z['side']} {top_z['price']:,.2f} · {top_z['strength']}%",
-                "source": "contour 5m",
-                "severity": "info",
-            }
-        )
+        logs.append({"time": ts, "tag": "SWEEP", "message": f"Quét {'ĐỈNH' if sw['side'] == 'HIGH' else 'ĐÁY'} {sw['price']:,.2f}", "source": "5 phút", "severity": "bull" if sw["side"] == "LOW" else "bear"})
 
     last_price = float(waves["candles"][-1]["close"])
-    logs.append(
-        {
-            "time": now_str,
-            "tag": "SCAN",
-            "message": f"1h {last_price:,.2f} · wave {waves['bias']} · rsi {waves['hud']['rsi']}",
-            "source": "waves 1h",
-            "severity": "bull" if waves["bias"] == "BULL" else ("bear" if waves["bias"] == "BEAR" else "info"),
-        }
-    )
+    adx_val = float(waves["hud"]["adx"])
+    regime = waves["hud"]["regime"]
 
-    logs.append(
-        {
-            "time": now_str,
-            "tag": "STRUCT",
-            "message": f"1D {hms['hud']['struct']} · OB:{hms['hud']['obCount']} FVG:{hms['hud']['fvgCount']}",
-            "source": "hms 1D",
-            "severity": "bull" if hms["bias"] == "BULL" else ("bear" if hms["bias"] == "BEAR" else "info"),
-        }
-    )
+    logs.append({"time": now_str, "tag": "SCAN", "message": f"1g {last_price:,.2f} · ADX {adx_val} ({'Đi ngang' if regime == 'SIDEWAY' else 'Có xu hướng'}) · RSI {waves['hud']['rsi']}", "source": "1 giờ", "severity": "bull" if waves["bias"] == "BULL" else ("bear" if waves["bias"] == "BEAR" else "info")})
+    logs.append({"time": now_str, "tag": "STRUCT", "message": f"1N {hms['hud']['struct']} · OB:{hms['hud']['obCount']} FVG:{hms['hud']['fvgCount']}", "source": "1 ngày", "severity": "bull" if hms["bias"] == "BULL" else ("bear" if hms["bias"] == "BEAR" else "info")})
 
-    # Weighted 0..100 Directional Confluence Score
-    # Compute bull_pts and bear_pts across 5 weighted pillars (max 100)
+    # Hierarchical Weighted Confluence (max 100): 1D=40, 1h+MTF=30, OB/FVG=15, 5m=10, Deriv=5
     bull_pts = 0
     bear_pts = 0
 
-    # 1) HMS 1D Structure (25 pts)
     if hms["bias"] == "BULL":
-        bull_pts += 25
+        bull_pts += 40
     elif hms["bias"] == "BEAR":
-        bear_pts += 25
+        bear_pts += 40
 
-    # 2) Active OB / FVG Alignment (15 pts)
+    mtf_bull = sum(1 for m in waves["mtf"] if m["trend"] == "+")
+    mtf_bear = 5 - mtf_bull
+    if waves["bias"] == "BULL":
+        bull_pts += 20 + mtf_bull * 2
+    elif waves["bias"] == "BEAR":
+        bear_pts += 20 + mtf_bear * 2
+    else:
+        bull_pts += mtf_bull * 2
+        bear_pts += mtf_bear * 2
+
     bull_smc = sum(1 for x in hms.get("orderBlocks", []) + hms.get("fvgs", []) if x["side"] == "BULL")
     bear_smc = sum(1 for x in hms.get("orderBlocks", []) + hms.get("fvgs", []) if x["side"] == "BEAR")
     if bull_smc > bear_smc:
@@ -465,36 +412,32 @@ def build_signal_engine(
         bull_pts += 7
         bear_pts += 7
 
-    # 3) Liquidity Sweep 5m (25 pts)
     if liq["bias"] == "BULL":
-        bull_pts += 25
-    elif liq["bias"] == "BEAR":
-        bear_pts += 25
-
-    # 4) Market Waves 1h + MTF alignment (25 pts)
-    mtf_bull = sum(1 for m in waves["mtf"] if m["trend"] == "+")
-    mtf_bear = 5 - mtf_bull
-    if waves["bias"] == "BULL":
-        bull_pts += 15 + mtf_bull * 2
-    elif waves["bias"] == "BEAR":
-        bear_pts += 15 + mtf_bear * 2
-    else:
-        bull_pts += mtf_bull * 2
-        bear_pts += mtf_bear * 2
-
-    # 5) Derivatives Flow Contrarian Edge (10 pts)
-    if derivatives.get("edge") == "BULL":
         bull_pts += 10
-    elif derivatives.get("edge") == "BEAR":
+    elif liq["bias"] == "BEAR":
         bear_pts += 10
-    else:
+
+    if derivatives.get("edge") == "BULL":
         bull_pts += 5
+    elif derivatives.get("edge") == "BEAR":
         bear_pts += 5
+    else:
+        bull_pts += 2
+        bear_pts += 2
+
+    # ADX Sideway Gate & HTF conflict warning
+    warnings: List[str] = []
+    if regime == "SIDEWAY":
+        bull_pts = int(bull_pts * 0.6)
+        bear_pts = int(bear_pts * 0.6)
+        warnings.append(f"Thị trường đang đi ngang (ADX {adx_val} < 18) — nên đứng ngoài.")
+    if hms["bias"] in ("BULL", "BEAR") and waves["bias"] in ("BULL", "BEAR") and hms["bias"] != waves["bias"]:
+        warnings.append("Khung 1 Giờ đang ngược xu hướng lớn 1 Ngày — chỉ đánh hồi ngắn hoặc chờ đồng pha.")
 
     biases = [hms["bias"], liq["bias"], waves["bias"]]
     bull_count = biases.count("BULL")
     bear_count = biases.count("BEAR")
-    all_three_agree = bull_count == 3 or bear_count == 3
+    all_three_agree = (bull_count == 3 or bear_count == 3) and regime != "SIDEWAY"
 
     if bull_pts >= bear_pts:
         dominant = "BULL"
@@ -503,44 +446,72 @@ def build_signal_engine(
         dominant = "BEAR"
         weighted_score = min(100, bear_pts)
 
-    if all_three_agree:
+    if regime == "SIDEWAY":
+        direction = "SIDEWAY"
+    elif all_three_agree:
         direction = "BULL" if bull_count == 3 else "BEAR"
-    elif bull_pts - bear_pts >= 15:
+    elif bull_pts - bear_pts >= 20:
         direction = "LEAN BULL"
-    elif bear_pts - bull_pts >= 15:
+    elif bear_pts - bull_pts >= 20:
         direction = "LEAN BEAR"
     else:
         direction = "MIXED"
 
-    # Trade Plan with dynamic R:R
-    atr_1h = max(float(waves["levels"].get("atr", last_price * 0.01)), 1e-6)
-    plan_dir = dominant if weighted_score >= 55 else "NEUTRAL"
+    # Structural Entry (prefer nearby OB/FVG) & Structural SL (Swing High/Low + ATR buffer)
+    atr_1h = max(float(waves["levels"]["atr"]), last_price * 0.004)
+    plan_dir = dominant if (weighted_score >= 60 and regime != "SIDEWAY") else "NEUTRAL"
+
+    entry = _fmt_price(last_price)
+    entry_type = "Giá thị trường (nên chia 2 lệnh)"
+    candidate_zones = [z for z in (hms.get("orderBlocks", []) + hms.get("fvgs", [])) if z["side"] == dominant]
+    for z in candidate_zones:
+        dist_pct = abs(z["mid"] - last_price) / max(last_price, 1e-6) * 100.0
+        if 0.2 <= dist_pct <= 3.0:
+            if (dominant == "BULL" and z["mid"] < last_price) or (dominant == "BEAR" and z["mid"] > last_price):
+                entry = _fmt_price(z["mid"])
+                entry_type = f"Lệnh chờ Limit tại vùng OB/FVG ({entry})"
+                break
+
+    swing_hi = float(waves["levels"]["swingHigh20"])
+    swing_lo = float(waves["levels"]["swingLow20"])
+
     if plan_dir == "BEAR":
-        entry = _fmt_price(last_price)
-        sl = _fmt_price(last_price + atr_1h * 1.25)
-        tp1 = _fmt_price(last_price - atr_1h * 2.15)
-        tp2 = _fmt_price(last_price - atr_1h * 3.5)
+        raw_sl = swing_hi + atr_1h * 0.35
+        # Clamp SL distance between 0.9*ATR and 2.6*ATR for realistic risk control
+        sl_dist = max(atr_1h * 0.9, min(atr_1h * 2.6, raw_sl - entry))
+        sl = _fmt_price(entry + sl_dist)
+        tp1 = _fmt_price(entry - sl_dist * 1.8)
+        tp2 = _fmt_price(entry - sl_dist * 3.0)
     else:
-        entry = _fmt_price(last_price)
-        sl = _fmt_price(last_price - atr_1h * 1.25)
-        tp1 = _fmt_price(last_price + atr_1h * 2.15)
-        tp2 = _fmt_price(last_price + atr_1h * 3.5)
+        raw_sl = swing_lo - atr_1h * 0.35
+        sl_dist = max(atr_1h * 0.9, min(atr_1h * 2.6, entry - raw_sl))
+        sl = _fmt_price(entry - sl_dist)
+        tp1 = _fmt_price(entry + sl_dist * 1.8)
+        tp2 = _fmt_price(entry + sl_dist * 3.0)
+
+    # Sync chart levels with structural plan
+    waves["levels"]["sl"] = sl
+    waves["levels"]["tp1"] = tp1
+    waves["levels"]["tp2"] = tp2
 
     risk = max(abs(entry - sl), 1e-6)
+    sl_pct = round((risk / max(entry, 1e-6)) * 100.0, 2)
     rr1 = round(abs(tp1 - entry) / risk, 2)
     rr2 = round(abs(tp2 - entry) / risk, 2)
-    grade = "A+" if weighted_score >= 85 else ("A" if weighted_score >= 72 else ("B" if weighted_score >= 58 else "C"))
 
-    if all_three_agree or weighted_score >= 80:
-        logs.append(
-            {
-                "time": now_str,
-                "tag": "ALERT",
-                "message": f"SCORE {weighted_score}/100 ({grade}) · {direction} on {symbol}!",
-                "source": "confluence",
-                "severity": "alert",
-            }
-        )
+    if regime == "SIDEWAY":
+        quality = "Đứng ngoài (Đi ngang)"
+    elif weighted_score >= 82:
+        quality = "Rất cao (Ưu tiên)"
+    elif weighted_score >= 68:
+        quality = "Khá (Chờ xác nhận)"
+    elif weighted_score >= 55:
+        quality = "Trung bình (Giảm vol)"
+    else:
+        quality = "Yếu (Đứng ngoài)"
+
+    if all_three_agree or weighted_score >= 82:
+        logs.append({"time": now_str, "tag": "ALERT", "message": f"ĐỒNG THUẬN {weighted_score}/100 ({quality}) · {symbol}", "source": "hợp lưu", "severity": "alert"})
 
     return {
         "symbol": symbol,
@@ -559,12 +530,17 @@ def build_signal_engine(
             "waveTrend1h": waves["bias"],
             "trendScore1h": waves["hud"]["trendScore"],
             "pressure1h": waves["hud"]["pressure"],
+            "adx": round(adx_val, 1),
+            "regime": regime,
+            "warnings": warnings,
         },
         "tradePlan": {
             "direction": plan_dir,
-            "grade": grade,
+            "grade": quality,
             "entry": entry,
+            "entryType": entry_type,
             "sl": sl,
+            "slPct": sl_pct,
             "tp1": tp1,
             "tp2": tp2,
             "rr1": f"1:{rr1}",

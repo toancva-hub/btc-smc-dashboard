@@ -58,6 +58,51 @@ async def fetch_ohlcv(symbol: str = "BTC-USDT", timeframe: str = "1h", limit: in
     return _generate_fallback_ohlcv(symbol, timeframe, limit)
 
 
+async def fetch_ohlcv_paginated(symbol: str = "BTC-USDT", timeframe: str = "1h", total_bars: int = 1000) -> pd.DataFrame:
+    """Fetch 1,000+ historical candles from OKX using pagination (`after` cursor)."""
+    bar = OKX_BAR_MAP.get(timeframe, "1H")
+    url = "https://www.okx.com/api/v5/market/candles"
+    collected: List[Dict[str, Any]] = []
+    seen_ts = set()
+    after_cursor = None
+
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            for _ in range(max(1, (total_bars + 299) // 300)):
+                params: Dict[str, str] = {"instId": symbol, "bar": bar, "limit": "300"}
+                if after_cursor:
+                    params["after"] = str(after_cursor)
+                resp = await client.get(url, params=params)
+                resp.raise_for_status()
+                rows: List[List[str]] = resp.json().get("data", [])
+                if not rows:
+                    break
+                for r in rows:
+                    ts = int(r[0]) // 1000
+                    if ts not in seen_ts:
+                        seen_ts.add(ts)
+                        collected.append(
+                            {
+                                "time": ts,
+                                "open": float(r[1]),
+                                "high": float(r[2]),
+                                "low": float(r[3]),
+                                "close": float(r[4]),
+                                "volume": float(r[5]),
+                            }
+                        )
+                after_cursor = rows[-1][0]
+                if len(collected) >= total_bars:
+                    break
+        if collected:
+            collected.sort(key=lambda x: x["time"])
+            return pd.DataFrame(collected[-total_bars:])
+    except Exception:
+        pass
+
+    return _generate_fallback_ohlcv(symbol, timeframe, total_bars)
+
+
 async def fetch_derivatives_flow(symbol: str = "BTC-USDT") -> Dict[str, Any]:
     """Fetch Funding Rate, Open Interest, and Long/Short Ratio from OKX public endpoints."""
     base_ccy = symbol.split("-")[0]

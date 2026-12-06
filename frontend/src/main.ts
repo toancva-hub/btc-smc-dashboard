@@ -275,25 +275,31 @@ function renderSnapshot(data: DashboardSnapshot) {
     <div class="mtf-table">${mtfHtml}</div>
   `;
 
-  // Khung 4 (Tab 1): Kế hoạch + Điểm hợp lưu + Nhật ký
-  const conf = data.engine.confluence;
-  const plan = data.engine.tradePlan;
-  setBiasPill('confluence-pill', conf.direction, `${conf.score}/100 · Hạng ${plan.grade}`);
+  // Khung 4 (Tab 1): Kế hoạch cấu trúc + Quản trị vốn + Điểm hợp lưu
+  const conf: any = data.engine.confluence;
+  const plan: any = data.engine.tradePlan;
+  (window as any).__lastPlan = plan;
+  setBiasPill('confluence-pill', conf.direction, `${conf.score}/100 · ADX ${conf.adx ?? '--'}`);
 
   const dirColor = plan.direction === 'BULL' ? '#4ade80' : plan.direction === 'BEAR' ? '#f87171' : '#cbd5e1';
   const dirLabel = plan.direction === 'BULL' ? '🟢 MUA (LONG)' : plan.direction === 'BEAR' ? '🔴 BÁN (SHORT)' : '⚪ ĐỨNG NGOÀI CHỜ';
+  const warnHtml = (conf.warnings || []).map((w: string) => `<div style="color:#f59e0b;margin-top:4px">⚠️ ${w}</div>`).join('');
   document.getElementById('trade-plan-card')!.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <span><b style="color:${dirColor}">${dirLabel}</b> · Hạng <b>${plan.grade}</b> (${conf.score}/100)</span>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+      <span><b style="color:${dirColor}">${dirLabel}</b> · <b>${plan.grade}</b> (${conf.score}/100)</span>
       <span class="hud-k">Lời/Lỗ: ${plan.rr1} / ${plan.rr2}</span>
     </div>
+    <div class="hud-k" style="margin-top:3px">Cách vào: <b style="color:#e2e8f0">${plan.entryType || 'Giá thị trường'}</b> · Khoảng cắt lỗ: <b>${plan.slPct ?? '--'}%</b></div>
     <div class="plan-grid">
       <div class="plan-cell"><span>ĐIỂM VÀO</span><b>${plan.entry}</b></div>
-      <div class="plan-cell"><span>CẮT LỖ (SL)</span><b style="color:#f87171">${plan.sl}</b></div>
+      <div class="plan-cell"><span>CẮT LỖ CẤU TRÚC</span><b style="color:#f87171">${plan.sl}</b></div>
       <div class="plan-cell"><span>CHỐT LỜI 1 (${plan.rr1})</span><b style="color:#4ade80">${plan.tp1}</b></div>
       <div class="plan-cell"><span>CHỐT LỜI 2 (${plan.rr2})</span><b style="color:#34d399">${plan.tp2}</b></div>
     </div>
+    ${warnHtml}
   `;
+
+  updateRiskCalc();
 
   document.getElementById('confluence-bars')!.innerHTML = `
     <div class="conf-row">
@@ -302,9 +308,9 @@ function renderSnapshot(data: DashboardSnapshot) {
       <span class="hud-v">${conf.score}/100</span>
     </div>
     <div class="conf-row">
-      <span class="hud-k">Sức mạnh xu hướng</span>
-      <div class="bar-track"><div class="bar-fill" style="width:${conf.trendScore1h * 10}%;background:${conf.trendScore1h >= 5 ? '#22c55e' : '#ef4444'}"></div></div>
-      <span class="hud-v">${conf.trendScore1h}/10</span>
+      <span class="hud-k">Sức mạnh ADX 1g</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, (conf.adx || 20) * 2.5)}%;background:${(conf.adx || 0) < 18 ? '#f59e0b' : '#22c55e'}"></div></div>
+      <span class="hud-v">${conf.adx ?? '--'} ${(conf.adx || 0) < 18 ? '(Đi ngang)' : '(Có sóng)'}</span>
     </div>
     <div class="conf-row">
       <span class="hud-k">Áp lực mua/bán</span>
@@ -318,15 +324,48 @@ function renderSnapshot(data: DashboardSnapshot) {
     .join('');
 
   const banner = document.getElementById('confluence-banner')!;
-  if (conf.allThreeAgree || conf.score >= 80) {
+  if (conf.allThreeAgree || conf.score >= 82) {
     banner.classList.remove('hidden');
-    document.getElementById('confluence-banner-text')!.textContent = `⚡ BÁO ĐỘNG ĐỒNG THUẬN CAO (${conf.score}/100 · Hạng ${plan.grade}): ${vi(conf.direction)} trên ${data.symbol} @ $${data.price}`;
+    document.getElementById('confluence-banner-text')!.textContent = `⚡ BÁO ĐỘNG ĐỒNG THUẬN CAO (${conf.score}/100 · ${plan.grade}): ${vi(conf.direction)} trên ${data.symbol} @ $${data.price}`;
     const key = `${data.symbol}-${conf.direction}`;
     if (key !== lastAlertKey) { lastAlertKey = key; playAlertTone(conf.direction.includes('BULL')); }
   } else {
     banner.classList.add('hidden');
   }
 }
+
+function updateRiskCalc() {
+  const plan: any = (window as any).__lastPlan;
+  if (!plan) return;
+  const cap = Math.max(10, Number((document.getElementById('risk-capital') as HTMLInputElement)?.value || 1000));
+  const rPct = Math.max(0.1, Number((document.getElementById('risk-pct') as HTMLInputElement)?.value || 1));
+  localStorage.setItem('smc_risk_cap', String(cap));
+  localStorage.setItem('smc_risk_pct', String(rPct));
+
+  const maxLossUsd = cap * (rPct / 100);
+  const slDistPct = Math.max(0.2, Math.abs(plan.entry - plan.sl) / Math.max(plan.entry, 1e-6) * 100);
+  const posUsd = maxLossUsd / (slDistPct / 100);
+  const qty = posUsd / Math.max(plan.entry, 1e-6);
+  const safeLev = Math.max(1, Math.min(20, Math.floor(40 / slDistPct)));
+
+  document.getElementById('risk-output')!.innerHTML = `
+    <div class="plan-cell"><span>LỖ TỐI ĐA</span><b style="color:#f87171">$${maxLossUsd.toFixed(2)}</b></div>
+    <div class="plan-cell"><span>KHỐI LƯỢNG LỆNH</span><b style="color:#38bdf8">$${posUsd.toFixed(0)}</b></div>
+    <div class="plan-cell"><span>SỐ LƯỢNG COIN</span><b>${qty.toFixed(4)}</b></div>
+    <div class="plan-cell"><span>ĐÒN BẨY AN TOÀN</span><b style="color:#4ade80">≤ ${safeLev}x</b></div>
+  `;
+  const warnEl = document.getElementById('risk-warn')!;
+  warnEl.textContent = rPct > 3
+    ? '🚨 Cảnh báo: Rủi ro trên 3%/lệnh rất dễ cháy tài khoản nếu gặp chuỗi thua!'
+    : '💡 Mẹo: Luôn đặt cắt lỗ ngay khi vào lệnh. Không có chiến lược nào thắng 100%.';
+}
+
+const savedCap = localStorage.getItem('smc_risk_cap');
+const savedPct = localStorage.getItem('smc_risk_pct');
+if (savedCap) (document.getElementById('risk-capital') as HTMLInputElement).value = savedCap;
+if (savedPct) (document.getElementById('risk-pct') as HTMLInputElement).value = savedPct;
+document.getElementById('risk-capital')!.addEventListener('input', updateRiskCalc);
+document.getElementById('risk-pct')!.addEventListener('input', updateRiskCalc);
 
 async function fetchOnce() {
   const res = await fetch(`/api/dashboard?symbol=${encodeURIComponent(currentSymbol)}`);
@@ -366,20 +405,21 @@ document.getElementById('run-ai-btn')!.addEventListener('click', async () => {
   out.textContent = d.analysis;
 });
 
-// Tab 3: Kiểm thử 300 nến
+// Tab 3: Kiểm thử 1.000 nến
 document.getElementById('run-bt-btn')!.addEventListener('click', async () => {
   const sumEl = document.getElementById('bt-summary')!;
   const trEl = document.getElementById('bt-trades')!;
-  sumEl.innerHTML = '<div class="hud-k">⏳ Đang mô phỏng 300 nến lịch sử...</div>';
+  sumEl.innerHTML = '<div class="hud-k">⏳ Đang tải & mô phỏng 1.000 nến lịch sử (~42 ngày)...</div>';
   trEl.innerHTML = '';
-  const r = await fetch(`/api/backtest?symbol=${encodeURIComponent(currentSymbol)}&timeframe=1h&bars=300`);
+  const r = await fetch(`/api/backtest?symbol=${encodeURIComponent(currentSymbol)}&timeframe=1h&bars=1000`);
   const d = await r.json();
   const s = d.summary;
+  document.getElementById('bt-meta')!.textContent = `${d.bars} nến · ${s.reliability || 'Lọc ADX ≥ 18'}`;
   sumEl.innerHTML = `
     <div class="stat-box"><span>TỶ LỆ THẮNG</span><b style="color:${s.winratePct >= 50 ? '#4ade80' : '#f87171'}">${s.winratePct}%</b></div>
     <div class="stat-box"><span>HỆ SỐ LỜI/LỖ</span><b>${s.profitFactor}</b></div>
     <div class="stat-box"><span>LỢI NHUẬN RÒNG</span><b style="color:${s.netPnlPct >= 0 ? '#4ade80' : '#f87171'}">${s.netPnlPct >= 0 ? '+' : ''}${s.netPnlPct}%</b></div>
-    <div class="stat-box"><span>SỤT GIẢM TỐI ĐA (${s.totalTrades} lệnh)</span><b style="color:#f59e0b">-${s.maxDrawdownPct}%</b></div>
+    <div class="stat-box"><span>SỤT GIẢM (${s.totalTrades} lệnh)</span><b style="color:#f59e0b">-${s.maxDrawdownPct}%</b></div>
   `;
   trEl.innerHTML = `<div class="trow head"><span>THỜI GIAN</span><span>CHIỀU</span><span>GIÁ VÀO</span><span>GIÁ RA</span><span>LÃI / LỖ</span></div>` +
     d.trades.map((t: any) => `<div class="trow"><span>${t.time}</span><span style="color:${t.side === 'LONG' ? '#4ade80' : '#f87171'}">${t.side === 'LONG' ? 'MUA' : 'BÁN'}</span><span>${t.entry}</span><span>${t.exit}</span><b style="color:${t.pnlPct >= 0 ? '#4ade80' : '#f87171'}">${t.pnlPct >= 0 ? '+' : ''}${t.pnlPct}%</b></div>`).join('');
