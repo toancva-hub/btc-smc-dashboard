@@ -1,48 +1,24 @@
-# BTC SMC · 3-Indicator Live Dashboard
+# BTC SMC Pro · AI & Quant Intelligence Dashboard (v2.0)
 
-Bảng điều khiển phân tích kỹ thuật 4 khung theo phong cách TradingView, kết hợp 2 thư viện mã nguồn mở:
-- **Backend**: [`smart-money-concepts`](https://github.com/joshyattridge/smart-money-concepts) (Python) + FastAPI + WebSocket + dữ liệu trực tiếp OKX (`BTC-USDT`, `ETH-USDT`, `SOL-USDT`).
-- **Frontend**: [`lightweight-charts`](https://github.com/tradingview/lightweight-charts) (TypeScript / Vite) chính chủ từ TradingView.
+Bảng điều khiển phân tích kỹ thuật 4 khung theo phong cách TradingView Premium, kết hợp:
+- **Backend**: [`smart-money-concepts`](https://github.com/joshyattridge/smart-money-concepts) (Python) + FastAPI + WebSocket + SQLite + dữ liệu Spot & Futures trực tiếp từ OKX.
+- **Frontend**: [`lightweight-charts`](https://github.com/tradingview/lightweight-charts) (TypeScript / Vite) chính chủ từ TradingView (đã build sẵn vào `backend/static/` để chạy ngay trên Windows không cần Node.js).
 
-## 4 Khung chức năng
-1. **HMS · Holographic Microstructure (`1D`)**: Nến + 3 đường sóng EMA (9/21/50) + điểm Swing High/Low, BOS, CHoCH + HUD (`Flow`, `Struct`, `Smart$`, `Liquid`, `Diverg`).
-2. **Liq Contour Map (`5m`)**: Nến + vùng thanh khoản (Live vs Swept pools) + phân nhóm theo khoảng cách ATR (`<1 ATR`, `1-3 ATR`, `3-5 ATR`).
-3. **Market Waves Pro (`1h`)**: Nến + dải sóng ATR + mốc `TP1`/`SL` tự động + HUD (`Volatility`, `Consolidation`, `Wave Rating`, `TrendScore`, `Pressure`) + bảng **MTF Screener** (`5m`, `15m`, `1h`, `4h`, `1D`).
-4. **Signal Engine & Confluence**: Nhật ký tín hiệu theo thời gian thực (`SWEEP`, `POOL`, `SCAN`, `STRUCT`, `ALERT`) và cảnh báo tự động khi **cả 3 chỉ báo cùng đồng thuận**.
+## 5 Nâng cấp trí tuệ v2.0
+1. **SMC Pro + Dòng tiền Derivatives**: Tự động vẽ vùng **Order Block (OB)** & **Fair Value Gap (FVG)** chưa lấp trên khung 1D, kéo **Funding Rate / Open Interest / Long-Short Ratio**, chấm điểm hợp lưu **0–100 có trọng số** + sinh **Trade Plan (`Entry / SL / TP1 / TP2 / R:R / Grade`)**.
+2. **🤖 AI Copilot đọc kèo tiếng Việt**: Bấm 1 nút để AI phân tích bối cảnh, kịch bản, điểm vào và điều kiện hủy kèo (chạy miễn phí ngay với Quant Copilot tích hợp, hoặc cắm thêm key **Gemini / OpenAI** trong mục ⚙️ Settings).
+3. **📊 Backtest 300 nến tự động**: Mô phỏng lịch sử 300 nến gần nhất (đã trừ phí 0.08%), tính **Winrate, Profit Factor, Net PnL, Max Drawdown**.
+4. **🔎 Quét Top 8 Coin + Bắn Telegram / Discord**: Quét `BTC`, `ETH`, `SOL`, `BNB`, `XRP`, `DOGE`, `SUI`, `AVAX`, xếp hạng theo điểm hợp lưu và tự động bắn tin nhắn Telegram/Discord khi xuất hiện kèo ≥ 72 điểm.
+5. **📒 SQLite Signal Tracker**: Tự lưu kèo đã phát và đối chiếu với giá thực tế (`PENDING` → `HIT_TP1` / `HIT_TP2` / `HIT_SL`) để thống kê Winrate thật.
 
-## Cách cài và chạy nhanh trên máy của bạn
+## Cách chạy nhanh trên Windows
+1. Tải ZIP: https://github.com/toancva-hub/btc-smc-dashboard/archive/refs/heads/main.zip → Giải nén.
+2. **Chạy bản đầy đủ v2.0 (chỉ cần Python 3.10+, không cần Node.js)**: Nhấp đúp `start.bat` (tự cài thư viện lần đầu và tự mở `http://localhost:8000`).
+3. **Xem nhanh không cần cài gì cả**: Nhấp đúp `standalone.html` để mở thẳng bằng Chrome/Edge.
 
-### Yêu cầu
-- Python 3.10+
-- Node.js 18+ (`pnpm` hoặc `npm`)
-
-### Chạy 1 lệnh (macOS / Linux / Termux)
+## Cách chạy trên macOS / Linux / Termux
 ```bash
 git clone https://github.com/toancva-hub/btc-smc-dashboard.git
 cd btc-smc-dashboard
-chmod +x start.sh && ./start.sh
+./start.sh
 ```
-Sau đó mở trình duyệt tại `http://localhost:8000`.
-
-### Hoặc chạy thủ công từng bước (Windows / macOS / Linux)
-
-**1. Build Frontend:**
-```bash
-cd frontend
-npm install
-npm run build
-```
-
-**2. Cài và chạy Backend (tự phục vụ luôn giao diện đã build):**
-```bash
-cd ../backend
-python3 -m venv .venv
-# Linux/macOS:
-.venv/bin/pip install -r requirements.txt
-.venv/bin/uvicorn main:app --host 0.0.0.0 --port 8000
-
-# Windows (PowerShell):
-# .venv\Scripts\pip install -r requirements.txt
-# .venv\Scripts\uvicorn main:app --host 0.0.0.0 --port 8000
-```
-Mở trình duyệt tại `http://localhost:8000`.

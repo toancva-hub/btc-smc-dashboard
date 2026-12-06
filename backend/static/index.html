@@ -1,30 +1,41 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="vi">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>BTC SMC · 3-Indicator Live Dashboard</title>
-    <script type="module" crossorigin src="/assets/index-DQc3P8DU.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-C8Wg7HMK.css">
+    <title>BTC SMC Pro · AI & Quant Intelligence Dashboard</title>
+    <script type="module" crossorigin src="/assets/index-BP76UP9k.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-t18tuXl8.css">
   </head>
   <body>
     <header class="topbar">
       <div class="topbar-left">
-        <span class="logo-badge">TV</span>
+        <span class="logo-badge">SMC PRO</span>
         <select id="symbol-select" class="symbol-select">
           <option value="BTC-USDT" selected>BTCUSDT · OKX</option>
           <option value="ETH-USDT">ETHUSDT · OKX</option>
           <option value="SOL-USDT">SOLUSDT · OKX</option>
+          <option value="BNB-USDT">BNBUSDT · OKX</option>
+          <option value="XRP-USDT">XRPUSDT · OKX</option>
+          <option value="DOGE-USDT">DOGEUSDT · OKX</option>
+          <option value="SUI-USDT">SUIUSDT · OKX</option>
+          <option value="AVAX-USDT">AVAXUSDT · OKX</option>
         </select>
         <div class="price-group">
           <span id="live-price" class="price-val">--</span>
           <span id="live-change" class="price-chg">--</span>
         </div>
+        <div id="deriv-strip" class="deriv-strip">
+          <span>Funding: <b id="deriv-fr">--</b></span>
+          <span>L/S: <b id="deriv-ls">--</b></span>
+          <span id="deriv-sent" class="tf-badge">--</span>
+        </div>
       </div>
       <div class="topbar-right">
         <span id="ws-status" class="status-pill">CONNECTING</span>
         <button id="sound-toggle" class="btn">🔔 Sound: ON</button>
-        <button id="refresh-btn" class="btn">↻ Refresh</button>
+        <button id="settings-btn" class="btn">⚙️ Settings</button>
+        <button id="refresh-btn" class="btn">↻</button>
       </div>
     </header>
 
@@ -33,11 +44,11 @@
     </div>
 
     <main class="grid-4">
-      <!-- Panel 1: HMS - Holographic Microstructure (1D) -->
+      <!-- Panel 1: HMS - Holographic Microstructure + OB / FVG (1D) -->
       <section class="panel">
         <div class="panel-header">
           <div>
-            <span class="panel-title">HMS · Holographic Microstructure</span>
+            <span class="panel-title">HMS · Microstructure + OB/FVG</span>
             <span class="tf-badge">1D</span>
           </div>
           <span id="hms-bias" class="bias-pill">--</span>
@@ -78,26 +89,109 @@
         </div>
       </section>
 
-      <!-- Panel 4: Signal Engine & Confluence -->
+      <!-- Panel 4: Smart Intelligence Hub (5 Tabs) -->
       <section class="panel panel-terminal">
-        <div class="panel-header">
-          <div>
-            <span class="panel-title neon-title">SIGNAL ENGINE · 3-INDICATOR CONFLUENCE</span>
+        <div class="panel-header tab-header">
+          <div class="tabs" id="hub-tabs">
+            <button class="tab-btn active" data-tab="signals">⚡ Signals</button>
+            <button class="tab-btn" data-tab="ai">🤖 AI Copilot</button>
+            <button class="tab-btn" data-tab="backtest">📊 Backtest</button>
+            <button class="tab-btn" data-tab="scanner">🔎 Scanner</button>
+            <button class="tab-btn" data-tab="tracker">📒 Tracker</button>
           </div>
           <span id="confluence-pill" class="bias-pill">--</span>
         </div>
+
         <div class="terminal-body">
-          <div class="log-section">
-            <div class="section-label">LIVE SIGNAL LOG</div>
-            <div id="signal-log" class="signal-log"></div>
+          <!-- Tab 1: Signals & Weighted Confluence Plan -->
+          <div id="tab-signals" class="tab-pane active">
+            <div id="trade-plan-card" class="plan-card"></div>
+            <div class="confluence-section">
+              <div class="section-label">CONFLUENCE SCORE (0–100) · 5 WEIGHTED PILLARS</div>
+              <div id="confluence-bars" class="confluence-bars"></div>
+            </div>
+            <div class="log-section">
+              <div class="section-label">LIVE SIGNAL LOG</div>
+              <div id="signal-log" class="signal-log"></div>
+            </div>
           </div>
-          <div class="confluence-section">
-            <div class="section-label">CONFLUENCE · 3 INDICATORS → 1 READ</div>
-            <div id="confluence-bars" class="confluence-bars"></div>
+
+          <!-- Tab 2: AI Copilot -->
+          <div id="tab-ai" class="tab-pane">
+            <div class="pane-actions">
+              <button id="run-ai-btn" class="btn btn-primary">🤖 AI Đọc kèo ngay</button>
+              <span id="ai-engine-label" class="hud-k">Built-in Quant Copilot / Gemini / OpenAI</span>
+            </div>
+            <pre id="ai-output" class="ai-box">Bấm "🤖 AI Đọc kèo ngay" để tổng hợp bối cảnh 1D + 5m + 1h + OB/FVG + Derivatives thành kế hoạch giao dịch tiếng Việt.</pre>
+          </div>
+
+          <!-- Tab 3: Backtest 300 bars -->
+          <div id="tab-backtest" class="tab-pane">
+            <div class="pane-actions">
+              <button id="run-bt-btn" class="btn btn-primary">📊 Chạy Backtest 300 nến (1h)</button>
+              <span id="bt-meta" class="hud-k">Mô phỏng phí 0.08% · R:R 1:1.8</span>
+            </div>
+            <div id="bt-summary" class="stat-grid"></div>
+            <div id="bt-trades" class="mini-table"></div>
+          </div>
+
+          <!-- Tab 4: Multi-Coin Scanner -->
+          <div id="tab-scanner" class="tab-pane">
+            <div class="pane-actions">
+              <button id="run-scan-btn" class="btn btn-primary">🔎 Quét Top 8 Coin</button>
+              <span class="hud-k">Bấm vào từng coin để mở biểu đồ</span>
+            </div>
+            <div id="scanner-list" class="mini-table"></div>
+          </div>
+
+          <!-- Tab 5: SQLite Signal Tracker -->
+          <div id="tab-tracker" class="tab-pane">
+            <div class="pane-actions">
+              <button id="save-signal-btn" class="btn btn-primary">📌 Lưu kèo hiện tại</button>
+              <button id="refresh-tracker-btn" class="btn">↻ Làm mới</button>
+            </div>
+            <div id="tracker-stats" class="stat-grid"></div>
+            <div id="tracker-list" class="mini-table"></div>
           </div>
         </div>
       </section>
     </main>
+
+    <!-- Settings Modal (Telegram / Discord / AI API Keys) -->
+    <div id="settings-modal" class="modal hidden">
+      <div class="modal-card">
+        <div class="modal-head">
+          <span>⚙️ Cài đặt AI & Cảnh báo Telegram / Discord</span>
+          <button id="close-settings" class="btn">✕</button>
+        </div>
+        <div class="modal-body">
+          <label>Telegram Bot Token
+            <input id="cfg-tg-token" type="password" placeholder="123456:ABC-DEF..." />
+          </label>
+          <label>Telegram Chat ID
+            <input id="cfg-tg-chat" type="text" placeholder="-100123456789 hoặc user id" />
+          </label>
+          <label>Discord Webhook URL
+            <input id="cfg-discord" type="password" placeholder="https://discord.com/api/webhooks/..." />
+          </label>
+          <label>Gemini API Key (tuỳ chọn — bỏ trống vẫn dùng được AI miễn phí tích hợp)
+            <input id="cfg-gemini" type="password" placeholder="AIza..." />
+          </label>
+          <label>OpenAI API Key (tuỳ chọn)
+            <input id="cfg-openai" type="password" placeholder="sk-..." />
+          </label>
+          <label class="chk-row">
+            <input id="cfg-auto" type="checkbox" />
+            <span>Tự động bắn Telegram/Discord khi Scanner phát hiện kèo ≥ 72 điểm</span>
+          </label>
+          <div class="modal-actions">
+            <button id="save-settings-btn" class="btn btn-primary">💾 Lưu cài đặt</button>
+            <button id="test-alert-btn" class="btn">📨 Gửi tin nhắn Test</button>
+          </div>
+          <div id="settings-msg" class="hud-k"></div>
+        </div>
+      </div>
+    </div>
 
   </body>
 </html>

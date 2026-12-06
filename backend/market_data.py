@@ -1,10 +1,10 @@
-"""Live OHLCV market data fetcher with OKX primary source and resilient fallback."""
+"""Live OHLCV + Derivatives market data fetcher (OKX public API with resilient fallback)."""
 
 from __future__ import annotations
 
 import math
 import time
-from typing import Dict, List
+from typing import Any, Dict, List
 
 import httpx
 import numpy as np
@@ -40,7 +40,6 @@ async def fetch_ohlcv(symbol: str = "BTC-USDT", timeframe: str = "1h", limit: in
             payload = resp.json()
             rows: List[List[str]] = payload.get("data", [])
             if rows:
-                # OKX returns newest-first: [ts_ms, o, h, l, c, vol, ...]
                 parsed = [
                     {
                         "time": int(r[0]) // 1000,
@@ -59,9 +58,87 @@ async def fetch_ohlcv(symbol: str = "BTC-USDT", timeframe: str = "1h", limit: in
     return _generate_fallback_ohlcv(symbol, timeframe, limit)
 
 
+async def fetch_derivatives_flow(symbol: str = "BTC-USDT") -> Dict[str, Any]:
+    """Fetch Funding Rate, Open Interest, and Long/Short Ratio from OKX public endpoints."""
+    base_ccy = symbol.split("-")[0]
+    swap_id = f"{symbol}-SWAP"
+
+    funding_rate = 0.0001
+    open_interest = 0.0
+    long_short_ratio = 1.0
+    source = "OKX"
+
+    try:
+        async with httpx.AsyncClient(timeout=6.0) as client:
+            r_fr, r_oi, r_ls = await _gather_ignore(
+                client.get("https://www.okx.com/api/v5/public/funding-rate", params={"instId": swap_id}),
+                client.get(
+                    "https://www.okx.com/api/v5/public/open-interest",
+                    params={"instType": "SWAP", "instId": swap_id},
+                ),
+                client.get(
+                    "https://www.okx.com/api/v5/rubik/stat/contracts/long-short-account-ratio",
+                    params={"ccy": base_ccy, "period": "1H"},
+                ),
+            )
+            if r_fr and r_fr.status_code == 200:
+                d = r_fr.json().get("data", [])
+                if d:
+                    funding_rate = float(d[0].get("fundingRate", 0.0001))
+            if r_oi and r_oi.status_code == 200:
+                d = r_oi.json().get("data", [])
+                if d:
+                    open_interest = float(d[0].get("oiCcy", d[0].get("oi", 0.0)))
+            if r_ls and r_ls.status_code == 200:
+                d = r_ls.json().get("data", [])
+                if d:
+                    long_short_ratio = float(d[0][1])
+    except Exception:
+        source = "FALLBACK"
+
+    funding_pct = round(funding_rate * 100.0, 4)
+    # Contrarian crowding interpretation
+    if funding_pct > 0.03 or long_short_ratio > 1.8:
+        sentiment = "CROWDED LONG"
+        edge = "BEAR"
+    elif funding_pct < -0.01 or long_short_ratio < 0.75:
+        sentiment = "CROWDED SHORT"
+        edge = "BULL"
+    else:
+        sentiment = "BALANCED"
+        edge = "NEUTRAL"
+
+    return {
+        "fundingRatePct": funding_pct,
+        "openInterest": round(open_interest, 2),
+        "longShortRatio": round(long_short_ratio, 2),
+        "sentiment": sentiment,
+        "edge": edge,
+        "source": source,
+    }
+
+
+async def _gather_ignore(*coros):
+    import asyncio
+
+    results = await asyncio.gather(*coros, return_exceptions=True)
+    return [None if isinstance(r, Exception) else r for r in results]
+
+
 def _generate_fallback_ohlcv(symbol: str, timeframe: str, limit: int) -> pd.DataFrame:
-    """Deterministic-yet-live synthetic BTC/ETH/SOL OHLCV generator for offline mode."""
-    base_price = 60000.0 if "BTC" in symbol else (3200.0 if "ETH" in symbol else 160.0)
+    """Deterministic-yet-live synthetic OHLCV generator for offline mode."""
+    base_map = {
+        "BTC": 60000.0,
+        "ETH": 3000.0,
+        "SOL": 150.0,
+        "BNB": 580.0,
+        "XRP": 0.62,
+        "DOGE": 0.16,
+        "SUI": 1.85,
+        "AVAX": 28.0,
+    }
+    ccy = symbol.split("-")[0]
+    base_price = base_map.get(ccy, 100.0)
     step = TF_SECONDS.get(timeframe, 3600)
     now = int(time.time())
     start = now - limit * step
@@ -74,12 +151,22 @@ def _generate_fallback_ohlcv(symbol: str, timeframe: str, limit: int) -> pd.Data
         wave = math.sin(i / 14.0) * 0.004 + math.cos(i / 31.0) * 0.003
         drift = wave + rng.normal(0, 0.0065)
         o = price
-        c = max(o * (1.0 + drift), 1.0)
+        c = max(o * (1.0 + drift), 0.0001)
         wick_up = abs(rng.normal(0, 0.004)) * max(o, c)
         wick_dn = abs(rng.normal(0, 0.004)) * min(o, c)
         h = max(o, c) + wick_up
-        l = max(min(o, c) - wick_dn, 0.5)
+        l = max(min(o, c) - wick_dn, 0.0001)
         v = float(abs(rng.normal(120, 45)) + 15)
-        rows.append({"time": t, "open": round(o, 2), "high": round(h, 2), "low": round(l, 2), "close": round(c, 2), "volume": round(v, 2)})
+        dec = 4 if base_price < 5 else 2
+        rows.append(
+            {
+                "time": t,
+                "open": round(o, dec),
+                "high": round(h, dec),
+                "low": round(l, dec),
+                "close": round(c, dec),
+                "volume": round(v, 2),
+            }
+        )
         price = c
     return pd.DataFrame(rows)
