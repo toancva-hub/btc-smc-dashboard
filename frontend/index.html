@@ -3,37 +3,37 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>BTC SMC Pro · AI & Quant Intelligence Dashboard</title>
+    <title>BTC SMC Pro · Bảng Phân Tích Crypto Thông Minh</title>
   </head>
   <body>
     <header class="topbar">
       <div class="topbar-left">
         <span class="logo-badge">SMC PRO</span>
         <select id="symbol-select" class="symbol-select">
-          <option value="BTC-USDT" selected>BTCUSDT · OKX</option>
-          <option value="ETH-USDT">ETHUSDT · OKX</option>
-          <option value="SOL-USDT">SOLUSDT · OKX</option>
-          <option value="BNB-USDT">BNBUSDT · OKX</option>
-          <option value="XRP-USDT">XRPUSDT · OKX</option>
-          <option value="DOGE-USDT">DOGEUSDT · OKX</option>
-          <option value="SUI-USDT">SUIUSDT · OKX</option>
-          <option value="AVAX-USDT">AVAXUSDT · OKX</option>
+          <option value="BTC-USDT" selected>BTC/USDT · Sàn OKX</option>
+          <option value="ETH-USDT">ETH/USDT · Sàn OKX</option>
+          <option value="SOL-USDT">SOL/USDT · Sàn OKX</option>
+          <option value="BNB-USDT">BNB/USDT · Sàn OKX</option>
+          <option value="XRP-USDT">XRP/USDT · Sàn OKX</option>
+          <option value="DOGE-USDT">DOGE/USDT · Sàn OKX</option>
+          <option value="SUI-USDT">SUI/USDT · Sàn OKX</option>
+          <option value="AVAX-USDT">AVAX/USDT · Sàn OKX</option>
         </select>
         <div class="price-group">
           <span id="live-price" class="price-val">--</span>
           <span id="live-change" class="price-chg">--</span>
         </div>
         <div id="deriv-strip" class="deriv-strip">
-          <span>Funding: <b id="deriv-fr">--</b></span>
-          <span>L/S: <b id="deriv-ls">--</b></span>
+          <span>Phí Funding: <b id="deriv-fr">--</b></span>
+          <span>Tỷ lệ Long/Short: <b id="deriv-ls">--</b></span>
           <span id="deriv-sent" class="tf-badge">--</span>
         </div>
       </div>
       <div class="topbar-right">
-        <span id="ws-status" class="status-pill">CONNECTING</span>
-        <button id="sound-toggle" class="btn">🔔 Sound: ON</button>
-        <button id="settings-btn" class="btn">⚙️ Settings</button>
-        <button id="refresh-btn" class="btn">↻</button>
+        <span id="ws-status" class="status-pill">ĐANG KẾT NỐI</span>
+        <button id="sound-toggle" class="btn">🔔 Âm thanh: BẬT</button>
+        <button id="settings-btn" class="btn">⚙️ Cài đặt</button>
+        <button id="refresh-btn" class="btn" title="Tải lại">↻ Làm mới</button>
       </div>
     </header>
 
@@ -42,12 +42,12 @@
     </div>
 
     <main class="grid-4">
-      <!-- Panel 1: HMS - Holographic Microstructure + OB / FVG (1D) -->
+      <!-- Khung 1: Cấu trúc thị trường + OB / FVG (1 Ngày) -->
       <section class="panel">
         <div class="panel-header">
           <div>
-            <span class="panel-title">HMS · Microstructure + OB/FVG</span>
-            <span class="tf-badge">1D</span>
+            <span class="panel-title">Cấu trúc thị trường (HMS) · Vùng OB / FVG</span>
+            <span class="tf-badge">1 Ngày</span>
           </div>
           <span id="hms-bias" class="bias-pill">--</span>
         </div>
@@ -57,12 +57,12 @@
         </div>
       </section>
 
-      <!-- Panel 2: Liquidity Contour Map (5m) -->
+      <!-- Khung 2: Bản đồ thanh khoản (5 Phút) -->
       <section class="panel">
         <div class="panel-header">
           <div>
-            <span class="panel-title">Liq Contour Map · smartmoneyconcepts</span>
-            <span class="tf-badge">5m</span>
+            <span class="panel-title">Bản đồ vùng thanh khoản (SMC)</span>
+            <span class="tf-badge">5 Phút</span>
           </div>
           <span id="liq-bias" class="bias-pill">--</span>
         </div>
@@ -72,12 +72,12 @@
         </div>
       </section>
 
-      <!-- Panel 3: Market Waves Pro (1h) -->
+      <!-- Khung 3: Sóng thị trường & Đa khung (1 Giờ) -->
       <section class="panel">
         <div class="panel-header">
           <div>
-            <span class="panel-title">Market Waves Pro · MTF Screener</span>
-            <span class="tf-badge">1h</span>
+            <span class="panel-title">Sóng thị trường & Bộ lọc đa khung</span>
+            <span class="tf-badge">1 Giờ</span>
           </div>
           <span id="waves-bias" class="bias-pill">--</span>
         </div>
@@ -87,62 +87,62 @@
         </div>
       </section>
 
-      <!-- Panel 4: Smart Intelligence Hub (5 Tabs) -->
+      <!-- Khung 4: Trung tâm trí tuệ (5 Tab tiếng Việt) -->
       <section class="panel panel-terminal">
         <div class="panel-header tab-header">
           <div class="tabs" id="hub-tabs">
-            <button class="tab-btn active" data-tab="signals">⚡ Signals</button>
-            <button class="tab-btn" data-tab="ai">🤖 AI Copilot</button>
-            <button class="tab-btn" data-tab="backtest">📊 Backtest</button>
-            <button class="tab-btn" data-tab="scanner">🔎 Scanner</button>
-            <button class="tab-btn" data-tab="tracker">📒 Tracker</button>
+            <button class="tab-btn active" data-tab="signals">⚡ Tín hiệu</button>
+            <button class="tab-btn" data-tab="ai">🤖 AI Đọc kèo</button>
+            <button class="tab-btn" data-tab="backtest">📊 Kiểm thử</button>
+            <button class="tab-btn" data-tab="scanner">🔎 Quét 8 Coin</button>
+            <button class="tab-btn" data-tab="tracker">📒 Nhật ký kèo</button>
           </div>
           <span id="confluence-pill" class="bias-pill">--</span>
         </div>
 
         <div class="terminal-body">
-          <!-- Tab 1: Signals & Weighted Confluence Plan -->
+          <!-- Tab 1: Tín hiệu & Kế hoạch giao dịch -->
           <div id="tab-signals" class="tab-pane active">
             <div id="trade-plan-card" class="plan-card"></div>
             <div class="confluence-section">
-              <div class="section-label">CONFLUENCE SCORE (0–100) · 5 WEIGHTED PILLARS</div>
+              <div class="section-label">ĐIỂM HỢP LƯU TỔNG HỢP (0–100) · 5 YẾU TỐ</div>
               <div id="confluence-bars" class="confluence-bars"></div>
             </div>
             <div class="log-section">
-              <div class="section-label">LIVE SIGNAL LOG</div>
+              <div class="section-label">NHẬT KÝ TÍN HIỆU TRỰC TIẾP</div>
               <div id="signal-log" class="signal-log"></div>
             </div>
           </div>
 
-          <!-- Tab 2: AI Copilot -->
+          <!-- Tab 2: AI Đọc kèo -->
           <div id="tab-ai" class="tab-pane">
             <div class="pane-actions">
               <button id="run-ai-btn" class="btn btn-primary">🤖 AI Đọc kèo ngay</button>
-              <span id="ai-engine-label" class="hud-k">Built-in Quant Copilot / Gemini / OpenAI</span>
+              <span id="ai-engine-label" class="hud-k">AI tích hợp miễn phí / Gemini / OpenAI</span>
             </div>
-            <pre id="ai-output" class="ai-box">Bấm "🤖 AI Đọc kèo ngay" để tổng hợp bối cảnh 1D + 5m + 1h + OB/FVG + Derivatives thành kế hoạch giao dịch tiếng Việt.</pre>
+            <pre id="ai-output" class="ai-box">Bấm "🤖 AI Đọc kèo ngay" để hệ thống tổng hợp dữ liệu 3 khung thời gian + Vùng OB/FVG + Dòng tiền Futures thành kế hoạch giao dịch chi tiết bằng tiếng Việt.</pre>
           </div>
 
-          <!-- Tab 3: Backtest 300 bars -->
+          <!-- Tab 3: Kiểm thử lịch sử (Backtest) -->
           <div id="tab-backtest" class="tab-pane">
             <div class="pane-actions">
-              <button id="run-bt-btn" class="btn btn-primary">📊 Chạy Backtest 300 nến (1h)</button>
-              <span id="bt-meta" class="hud-k">Mô phỏng phí 0.08% · R:R 1:1.8</span>
+              <button id="run-bt-btn" class="btn btn-primary">📊 Chạy kiểm thử 300 nến (1 Giờ)</button>
+              <span id="bt-meta" class="hud-k">Đã trừ phí sàn 0.08% · Mục tiêu R:R 1:1.8</span>
             </div>
             <div id="bt-summary" class="stat-grid"></div>
             <div id="bt-trades" class="mini-table"></div>
           </div>
 
-          <!-- Tab 4: Multi-Coin Scanner -->
+          <!-- Tab 4: Quét 8 đồng coin -->
           <div id="tab-scanner" class="tab-pane">
             <div class="pane-actions">
-              <button id="run-scan-btn" class="btn btn-primary">🔎 Quét Top 8 Coin</button>
-              <span class="hud-k">Bấm vào từng coin để mở biểu đồ</span>
+              <button id="run-scan-btn" class="btn btn-primary">🔎 Quét Top 8 Coin ngay</button>
+              <span class="hud-k">Bấm vào từng dòng để mở biểu đồ coin đó</span>
             </div>
             <div id="scanner-list" class="mini-table"></div>
           </div>
 
-          <!-- Tab 5: SQLite Signal Tracker -->
+          <!-- Tab 5: Nhật ký kèo SQLite -->
           <div id="tab-tracker" class="tab-pane">
             <div class="pane-actions">
               <button id="save-signal-btn" class="btn btn-primary">📌 Lưu kèo hiện tại</button>
@@ -155,7 +155,7 @@
       </section>
     </main>
 
-    <!-- Settings Modal (Telegram / Discord / AI API Keys) -->
+    <!-- Cửa sổ Cài đặt -->
     <div id="settings-modal" class="modal hidden">
       <div class="modal-card">
         <div class="modal-head">
@@ -163,28 +163,28 @@
           <button id="close-settings" class="btn">✕</button>
         </div>
         <div class="modal-body">
-          <label>Telegram Bot Token
+          <label>Mã Bot Telegram (Token)
             <input id="cfg-tg-token" type="password" placeholder="123456:ABC-DEF..." />
           </label>
-          <label>Telegram Chat ID
-            <input id="cfg-tg-chat" type="text" placeholder="-100123456789 hoặc user id" />
+          <label>ID Nhóm / Tài khoản Telegram (Chat ID)
+            <input id="cfg-tg-chat" type="text" placeholder="-100123456789 hoặc ID của bạn" />
           </label>
-          <label>Discord Webhook URL
+          <label>Đường dẫn Webhook Discord
             <input id="cfg-discord" type="password" placeholder="https://discord.com/api/webhooks/..." />
           </label>
-          <label>Gemini API Key (tuỳ chọn — bỏ trống vẫn dùng được AI miễn phí tích hợp)
+          <label>Khóa API Gemini (không bắt buộc — bỏ trống vẫn dùng được AI miễn phí)
             <input id="cfg-gemini" type="password" placeholder="AIza..." />
           </label>
-          <label>OpenAI API Key (tuỳ chọn)
+          <label>Khóa API OpenAI (không bắt buộc)
             <input id="cfg-openai" type="password" placeholder="sk-..." />
           </label>
           <label class="chk-row">
             <input id="cfg-auto" type="checkbox" />
-            <span>Tự động bắn Telegram/Discord khi Scanner phát hiện kèo ≥ 72 điểm</span>
+            <span>Tự động gửi tin nhắn Telegram/Discord khi phát hiện kèo ≥ 72 điểm</span>
           </label>
           <div class="modal-actions">
             <button id="save-settings-btn" class="btn btn-primary">💾 Lưu cài đặt</button>
-            <button id="test-alert-btn" class="btn">📨 Gửi tin nhắn Test</button>
+            <button id="test-alert-btn" class="btn">📨 Gửi tin nhắn thử</button>
           </div>
           <div id="settings-msg" class="hud-k"></div>
         </div>

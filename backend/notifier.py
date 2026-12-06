@@ -15,16 +15,16 @@ def _get_cred(settings: Dict[str, str], key: str, env_name: str) -> str:
 
 
 def format_alert_text(symbol: str, plan: Dict[str, Any], score: int, reason: str = "") -> str:
-    emoji = "🟢 LONG" if plan.get("direction") == "BULL" else ("🔴 SHORT" if plan.get("direction") == "BEAR" else "⚪ NEUTRAL")
+    emoji = "🟢 MUA (LONG)" if plan.get("direction") == "BULL" else ("🔴 BÁN (SHORT)" if plan.get("direction") == "BEAR" else "⚪ CHỜ")
     lines = [
-        f"⚡ **BTC SMC CONFLUENCE ALERT**",
-        f"Pair: `{symbol}` · **{emoji}**",
-        f"Score: **{score}/100** (Grade {plan.get('grade', 'B')})",
-        f"Entry: `{plan.get('entry')}` | SL: `{plan.get('sl')}`",
-        f"TP1: `{plan.get('tp1')}` (R:R {plan.get('rr1')}) | TP2: `{plan.get('tp2')}` (R:R {plan.get('rr2')})",
+        "⚡ **BÁO ĐỘNG ĐỒNG THUẬN SMC**",
+        f"Cặp tiền: `{symbol}` · **{emoji}**",
+        f"Điểm hợp lưu: **{score}/100** (Hạng {plan.get('grade', 'B')})",
+        f"Điểm vào: `{plan.get('entry')}` | Cắt lỗ (SL): `{plan.get('sl')}`",
+        f"Chốt lời 1: `{plan.get('tp1')}` (R:R {plan.get('rr1')}) | Chốt lời 2: `{plan.get('tp2')}` (R:R {plan.get('rr2')})",
     ]
     if reason:
-        lines.append(f"Note: {reason}")
+        lines.append(f"Ghi chú: {reason}")
     return "\n".join(lines)
 
 

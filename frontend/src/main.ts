@@ -68,6 +68,50 @@ let lastAlertKey = '';
 let ws: WebSocket | null = null;
 let currentSymbol = 'BTC-USDT';
 
+// Bộ từ điển Việt hóa nhãn hệ thống
+const VI_MAP: Record<string, string> = {
+  BULL: 'TĂNG',
+  BEAR: 'GIẢM',
+  NEUTRAL: 'TRUNG TÍNH',
+  'LEAN BULL': 'NGHIÊNG TĂNG',
+  'LEAN BEAR': 'NGHIÊNG GIẢM',
+  MIXED: 'HỖN HỢP',
+  BULLISH: 'Tăng',
+  BEARISH: 'Giảm',
+  'TREND UP': 'Xu hướng tăng',
+  'TREND DOWN': 'Xu hướng giảm',
+  RANGING: 'Đi ngang',
+  'BULL DIV': 'Phân kỳ tăng',
+  'BEAR DIV': 'Phân kỳ giảm',
+  NONE: 'Không có',
+  'CROWDED LONG': 'Quá đông Long',
+  'CROWDED SHORT': 'Quá đông Short',
+  BALANCED: 'Cân bằng',
+  'Strong Buy': 'Mua mạnh',
+  Buy: 'Mua',
+  Sell: 'Bán',
+  'Strong Sell': 'Bán mạnh',
+  Neutral: 'Trung tính',
+  PENDING: 'Đang chạy',
+  HIT_TP1: 'Chạm chốt lời 1',
+  HIT_TP2: 'Chạm chốt lời 2',
+  HIT_SL: 'Chạm cắt lỗ',
+  SWEEP: 'QUÉT',
+  POOL: 'THANH KHOẢN',
+  SCAN: 'QUÉT SÓNG',
+  STRUCT: 'CẤU TRÚC',
+  ALERT: 'BÁO ĐỘNG',
+  '5m': '5p',
+  '15m': '15p',
+  '1h': '1g',
+  '4h': '4g',
+  '1D': '1N',
+  OB: 'Quá mua',
+  OS: 'Quá bán',
+};
+
+const vi = (s: string) => VI_MAP[s] || s;
+
 function makeChart(containerId: string): IChartApi {
   const el = document.getElementById(containerId)!;
   const chart = createChart(el, {
@@ -81,7 +125,7 @@ function makeChart(containerId: string): IChartApi {
   return chart;
 }
 
-// Panel 1: HMS + OB/FVG
+// Khung 1: HMS + OB/FVG
 const hmsChart = makeChart('chart-hms');
 const hmsCandles: ISeriesApi<'Candlestick'> = hmsChart.addCandlestickSeries({
   upColor: '#38bdf8', downColor: '#f43f5e', borderVisible: false, wickUpColor: '#38bdf8', wickDownColor: '#f43f5e',
@@ -91,14 +135,14 @@ const hmsMid = hmsChart.addLineSeries({ color: '#a855f7', lineWidth: 2 });
 const hmsSlow = hmsChart.addLineSeries({ color: '#ec4899', lineWidth: 2 });
 let hmsZoneLines: IPriceLine[] = [];
 
-// Panel 2: Liq Contour
+// Khung 2: Bản đồ thanh khoản
 const liqChart = makeChart('chart-liq');
 const liqCandles: ISeriesApi<'Candlestick'> = liqChart.addCandlestickSeries({
   upColor: '#cbd5e1', downColor: '#64748b', borderVisible: false, wickUpColor: '#cbd5e1', wickDownColor: '#64748b',
 });
 let liqLines: IPriceLine[] = [];
 
-// Panel 3: Market Waves
+// Khung 3: Sóng thị trường
 const wavesChart = makeChart('chart-waves');
 const wavesCandles: ISeriesApi<'Candlestick'> = wavesChart.addCandlestickSeries({
   upColor: '#22c55e', downColor: '#ef4444', borderVisible: false, wickUpColor: '#22c55e', wickDownColor: '#ef4444',
@@ -123,9 +167,9 @@ function playAlertTone(isBull: boolean) {
   } catch {}
 }
 
-function setBiasPill(id: string, bias: string) {
+function setBiasPill(id: string, bias: string, customLabel?: string) {
   const el = document.getElementById(id)!;
-  el.textContent = bias;
+  el.textContent = customLabel || vi(bias);
   el.className = `bias-pill ${bias.includes('BULL') ? 'bull' : bias.includes('BEAR') ? 'bear' : 'neutral'}`;
 }
 
@@ -139,17 +183,21 @@ function renderSnapshot(data: DashboardSnapshot) {
   chgEl.textContent = `${data.changePct >= 0 ? '+' : ''}${data.changePct.toFixed(2)}%`;
   chgEl.style.color = data.changePct >= 0 ? '#4ade80' : '#f87171';
 
-  // Derivatives strip
+  // Dòng tiền phái sinh
   document.getElementById('deriv-fr')!.textContent = `${data.derivatives.fundingRatePct}%`;
   document.getElementById('deriv-ls')!.textContent = `${data.derivatives.longShortRatio}`;
-  document.getElementById('deriv-sent')!.textContent = data.derivatives.sentiment;
+  document.getElementById('deriv-sent')!.textContent = vi(data.derivatives.sentiment);
 
-  // Panel 1: HMS + OB & FVG
+  // Khung 1: HMS + OB & FVG
   hmsCandles.setData(toCandles(data.hms.candles));
   hmsFast.setData(toLine(data.hms.waves.fast));
   hmsMid.setData(toLine(data.hms.waves.mid));
   hmsSlow.setData(toLine(data.hms.waves.slow));
-  hmsCandles.setMarkers(data.hms.markers.map((m) => ({ ...m, time: m.time as Time })) as SeriesMarker<Time>[]);
+  hmsCandles.setMarkers(data.hms.markers.map((m) => ({
+    ...m,
+    time: m.time as Time,
+    text: m.text === 'H' ? 'Đỉnh' : m.text === 'L' ? 'Đáy' : m.text,
+  })) as SeriesMarker<Time>[]);
 
   hmsZoneLines.forEach((l) => hmsCandles.removePriceLine(l));
   hmsZoneLines = [
@@ -160,7 +208,7 @@ function renderSnapshot(data: DashboardSnapshot) {
         lineWidth: 2,
         lineStyle: LineStyle.Solid,
         axisLabelVisible: true,
-        title: `${ob.side} OB`,
+        title: `OB ${ob.side === 'BULL' ? 'MUA' : 'BÁN'}`,
       })
     ),
     ...data.hms.fvgs.map((fvg) =>
@@ -170,21 +218,21 @@ function renderSnapshot(data: DashboardSnapshot) {
         lineWidth: 1,
         lineStyle: LineStyle.Dotted,
         axisLabelVisible: false,
-        title: `${fvg.side} FVG`,
+        title: `FVG ${fvg.side === 'BULL' ? 'TĂNG' : 'GIẢM'}`,
       })
     ),
   ];
 
   setBiasPill('hms-bias', data.hms.bias);
   document.getElementById('hud-hms')!.innerHTML = `
-    <div class="hud-title">MICROSTRUCTURE · SMC</div>
-    <div class="hud-row"><span class="hud-k">Flow:</span><span class="hud-v">${data.hms.hud.flow}</span></div>
-    <div class="hud-row"><span class="hud-k">Struct:</span><span class="hud-v">${data.hms.hud.struct}</span></div>
-    <div class="hud-row"><span class="hud-k">OB / FVG:</span><span class="hud-v">${data.hms.hud.obCount} / ${data.hms.hud.fvgCount}</span></div>
-    <div class="hud-row"><span class="hud-k">Diverg:</span><span class="hud-v">${data.hms.hud.diverg}</span></div>
+    <div class="hud-title">CẤU TRÚC VI MÔ</div>
+    <div class="hud-row"><span class="hud-k">Dòng tiền:</span><span class="hud-v">${vi(data.hms.hud.flow)}</span></div>
+    <div class="hud-row"><span class="hud-k">Cấu trúc:</span><span class="hud-v">${vi(data.hms.hud.struct)}</span></div>
+    <div class="hud-row"><span class="hud-k">Vùng OB/FVG:</span><span class="hud-v">${data.hms.hud.obCount} / ${data.hms.hud.fvgCount}</span></div>
+    <div class="hud-row"><span class="hud-k">Phân kỳ:</span><span class="hud-v">${vi(data.hms.hud.diverg)}</span></div>
   `;
 
-  // Panel 2: Liquidity Contour
+  // Khung 2: Bản đồ thanh khoản
   liqCandles.setData(toCandles(data.liq.candles));
   liqLines.forEach((l) => liqCandles.removePriceLine(l));
   liqLines = data.liq.zones.map((z) =>
@@ -194,84 +242,85 @@ function renderSnapshot(data: DashboardSnapshot) {
       lineWidth: z.swept ? 1 : 2,
       lineStyle: z.swept ? LineStyle.Dotted : LineStyle.Solid,
       axisLabelVisible: true,
-      title: `${z.side} ${z.swept ? 'SWEPT' : `${z.strength}%`}`,
+      title: `${z.side === 'HIGH' ? 'ĐỈNH' : 'ĐÁY'} ${z.swept ? 'ĐÃ QUÉT' : `${z.strength}%`}`,
     })
   );
   setBiasPill('liq-bias', data.liq.bias);
   document.getElementById('hud-liq')!.innerHTML = `
-    <div class="hud-title">CONTOUR · ${data.liq.hud.totalZones} ZONES</div>
-    <div class="hud-row"><span class="hud-k">Pivots / SMC:</span><span class="hud-v">${data.liq.hud.pivots} / ${data.liq.hud.smcPools}</span></div>
-    <div class="hud-row"><span class="hud-k">&lt; 1 ATR:</span><span class="hud-v">H:${data.liq.hud.buckets.lt1.highs} L:${data.liq.hud.buckets.lt1.lows}</span></div>
-    <div class="hud-row"><span class="hud-k">Live / Swept:</span><span class="hud-v">${data.liq.hud.livePools} / ${data.liq.hud.sweptPools}</span></div>
+    <div class="hud-title">THANH KHOẢN · ${data.liq.hud.totalZones} VÙNG</div>
+    <div class="hud-row"><span class="hud-k">Đỉnh/Đáy SMC:</span><span class="hud-v">${data.liq.hud.pivots} / ${data.liq.hud.smcPools}</span></div>
+    <div class="hud-row"><span class="hud-k">Trong 1 ATR:</span><span class="hud-v">Đỉnh:${data.liq.hud.buckets.lt1.highs} Đáy:${data.liq.hud.buckets.lt1.lows}</span></div>
+    <div class="hud-row"><span class="hud-k">Sống / Đã quét:</span><span class="hud-v">${data.liq.hud.livePools} / ${data.liq.hud.sweptPools}</span></div>
   `;
 
-  // Panel 3: Market Waves Pro
+  // Khung 3: Sóng thị trường
   wavesCandles.setData(toCandles(data.waves.candles));
   wavesUpper.setData(toLine(data.waves.bands.upper));
   wavesMid.setData(toLine(data.waves.bands.mid));
   wavesLower.setData(toLine(data.waves.bands.lower));
   waveLevelLines.forEach((l) => wavesCandles.removePriceLine(l));
   waveLevelLines = [
-    wavesCandles.createPriceLine({ price: data.waves.levels.tp1, color: '#22c55e', lineWidth: 1, lineStyle: LineStyle.Dashed, title: 'TP1' }),
-    wavesCandles.createPriceLine({ price: data.waves.levels.tp2, color: '#10b981', lineWidth: 1, lineStyle: LineStyle.Dotted, title: 'TP2' }),
-    wavesCandles.createPriceLine({ price: data.waves.levels.sl, color: '#ef4444', lineWidth: 1, lineStyle: LineStyle.Dashed, title: 'SL' }),
+    wavesCandles.createPriceLine({ price: data.waves.levels.tp1, color: '#22c55e', lineWidth: 1, lineStyle: LineStyle.Dashed, title: 'Chốt lời 1' }),
+    wavesCandles.createPriceLine({ price: data.waves.levels.tp2, color: '#10b981', lineWidth: 1, lineStyle: LineStyle.Dotted, title: 'Chốt lời 2' }),
+    wavesCandles.createPriceLine({ price: data.waves.levels.sl, color: '#ef4444', lineWidth: 1, lineStyle: LineStyle.Dashed, title: 'Cắt lỗ' }),
   ];
   setBiasPill('waves-bias', data.waves.bias);
   const mtfHtml = data.waves.mtf
-    .map((m) => `<div><div style="color:#8b9bb4">${m.tf}</div><div style="color:${m.trend === '+' ? '#4ade80' : '#f87171'};font-weight:700">${m.trend}</div><div>${m.reversal}</div></div>`)
+    .map((m) => `<div><div style="color:#8b9bb4">${vi(m.tf)}</div><div style="color:${m.trend === '+' ? '#4ade80' : '#f87171'};font-weight:700">${m.trend === '+' ? '▲' : '▼'}</div><div>${vi(m.reversal)}</div></div>`)
     .join('');
   document.getElementById('hud-waves')!.innerHTML = `
-    <div class="hud-title">MARKET WAVES PRO</div>
-    <div class="hud-row"><span class="hud-k">Rating:</span><span class="hud-v">${data.waves.hud.waveRating}</span></div>
-    <div class="hud-row"><span class="hud-k">Vol / Cons:</span><span class="hud-v">${data.waves.hud.volatility}% · ${data.waves.hud.consolidation}</span></div>
+    <div class="hud-title">SÓNG THỊ TRƯỜNG</div>
+    <div class="hud-row"><span class="hud-k">Đánh giá:</span><span class="hud-v">${vi(data.waves.hud.waveRating)}</span></div>
+    <div class="hud-row"><span class="hud-k">Biến động / Nén:</span><span class="hud-v">${data.waves.hud.volatility}% · ${data.waves.hud.consolidation}</span></div>
     <div class="mtf-table">${mtfHtml}</div>
   `;
 
-  // Panel 4 (Tab 1): Trade Plan + Weighted Confluence + Signal Log
+  // Khung 4 (Tab 1): Kế hoạch + Điểm hợp lưu + Nhật ký
   const conf = data.engine.confluence;
   const plan = data.engine.tradePlan;
-  setBiasPill('confluence-pill', `${conf.score}/100 · ${plan.grade}`);
+  setBiasPill('confluence-pill', conf.direction, `${conf.score}/100 · Hạng ${plan.grade}`);
 
   const dirColor = plan.direction === 'BULL' ? '#4ade80' : plan.direction === 'BEAR' ? '#f87171' : '#cbd5e1';
+  const dirLabel = plan.direction === 'BULL' ? '🟢 MUA (LONG)' : plan.direction === 'BEAR' ? '🔴 BÁN (SHORT)' : '⚪ ĐỨNG NGOÀI CHỜ';
   document.getElementById('trade-plan-card')!.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center">
-      <span><b style="color:${dirColor}">${plan.direction === 'BULL' ? '🟢 LONG' : plan.direction === 'BEAR' ? '🔴 SHORT' : '⚪ WAIT'}</b> · Grade <b>${plan.grade}</b> (${conf.score}/100)</span>
-      <span class="hud-k">R:R ${plan.rr1} / ${plan.rr2}</span>
+      <span><b style="color:${dirColor}">${dirLabel}</b> · Hạng <b>${plan.grade}</b> (${conf.score}/100)</span>
+      <span class="hud-k">Lời/Lỗ: ${plan.rr1} / ${plan.rr2}</span>
     </div>
     <div class="plan-grid">
-      <div class="plan-cell"><span>ENTRY</span><b>${plan.entry}</b></div>
-      <div class="plan-cell"><span>STOP LOSS</span><b style="color:#f87171">${plan.sl}</b></div>
-      <div class="plan-cell"><span>TP1 (${plan.rr1})</span><b style="color:#4ade80">${plan.tp1}</b></div>
-      <div class="plan-cell"><span>TP2 (${plan.rr2})</span><b style="color:#34d399">${plan.tp2}</b></div>
+      <div class="plan-cell"><span>ĐIỂM VÀO</span><b>${plan.entry}</b></div>
+      <div class="plan-cell"><span>CẮT LỖ (SL)</span><b style="color:#f87171">${plan.sl}</b></div>
+      <div class="plan-cell"><span>CHỐT LỜI 1 (${plan.rr1})</span><b style="color:#4ade80">${plan.tp1}</b></div>
+      <div class="plan-cell"><span>CHỐT LỜI 2 (${plan.rr2})</span><b style="color:#34d399">${plan.tp2}</b></div>
     </div>
   `;
 
   document.getElementById('confluence-bars')!.innerHTML = `
     <div class="conf-row">
-      <span class="hud-k">Weighted Score</span>
+      <span class="hud-k">Điểm hợp lưu</span>
       <div class="bar-track"><div class="bar-fill" style="width:${conf.score}%;background:${conf.score >= 72 ? '#a855f7' : '#38bdf8'}"></div></div>
       <span class="hud-v">${conf.score}/100</span>
     </div>
     <div class="conf-row">
-      <span class="hud-k">TrendScore 1h</span>
+      <span class="hud-k">Sức mạnh xu hướng</span>
       <div class="bar-track"><div class="bar-fill" style="width:${conf.trendScore1h * 10}%;background:${conf.trendScore1h >= 5 ? '#22c55e' : '#ef4444'}"></div></div>
       <span class="hud-v">${conf.trendScore1h}/10</span>
     </div>
     <div class="conf-row">
-      <span class="hud-k">Pressure 1h</span>
+      <span class="hud-k">Áp lực mua/bán</span>
       <div class="bar-track"><div class="bar-fill" style="width:${conf.pressure1h * 10}%;background:#f59e0b"></div></div>
       <span class="hud-v">${conf.pressure1h}/10</span>
     </div>
   `;
 
   document.getElementById('signal-log')!.innerHTML = data.engine.logs
-    .map((l) => `<div class="log-row ${l.severity === 'alert' ? 'alert' : ''}"><span class="log-time">${l.time}</span><span class="log-tag ${l.severity}">${l.tag}</span><span>${l.message}</span><span class="log-src">${l.source}</span></div>`)
+    .map((l) => `<div class="log-row ${l.severity === 'alert' ? 'alert' : ''}"><span class="log-time">${l.time}</span><span class="log-tag ${l.severity}">${vi(l.tag)}</span><span>${l.message}</span><span class="log-src">${l.source}</span></div>`)
     .join('');
 
   const banner = document.getElementById('confluence-banner')!;
   if (conf.allThreeAgree || conf.score >= 80) {
     banner.classList.remove('hidden');
-    document.getElementById('confluence-banner-text')!.textContent = `⚡ HIGH CONFLUENCE (${conf.score}/100 · ${plan.grade}): ${conf.direction} on ${data.symbol} @ $${data.price}`;
+    document.getElementById('confluence-banner-text')!.textContent = `⚡ BÁO ĐỘNG ĐỒNG THUẬN CAO (${conf.score}/100 · Hạng ${plan.grade}): ${vi(conf.direction)} trên ${data.symbol} @ $${data.price}`;
     const key = `${data.symbol}-${conf.direction}`;
     if (key !== lastAlertKey) { lastAlertKey = key; playAlertTone(conf.direction.includes('BULL')); }
   } else {
@@ -287,15 +336,15 @@ async function fetchOnce() {
 function connectWs() {
   if (ws) { ws.close(); ws = null; }
   const statusEl = document.getElementById('ws-status')!;
-  statusEl.textContent = 'CONNECTING';
+  statusEl.textContent = 'ĐANG KẾT NỐI';
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   ws = new WebSocket(`${proto}://${location.host}/ws/live?symbol=${encodeURIComponent(currentSymbol)}`);
-  ws.onopen = () => { statusEl.textContent = 'LIVE · WS'; };
+  ws.onopen = () => { statusEl.textContent = 'TRỰC TIẾP'; };
   ws.onmessage = (ev) => renderSnapshot(JSON.parse(ev.data));
-  ws.onclose = () => { statusEl.textContent = 'RECONNECTING'; setTimeout(connectWs, 4000); };
+  ws.onclose = () => { statusEl.textContent = 'KẾT NỐI LẠI...'; setTimeout(connectWs, 4000); };
 }
 
-// Tabs switching
+// Chuyển tab
 document.querySelectorAll('.tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     const tab = (btn as HTMLElement).dataset.tab!;
@@ -307,47 +356,47 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
   });
 });
 
-// Tab 2: AI Copilot
+// Tab 2: AI Đọc kèo
 document.getElementById('run-ai-btn')!.addEventListener('click', async () => {
   const out = document.getElementById('ai-output')!;
-  out.textContent = '⏳ Đang phân tích dữ liệu đa khung giờ + OB/FVG + Derivatives...';
+  out.textContent = '⏳ Đang phân tích dữ liệu 3 khung thời gian + Vùng OB/FVG + Dòng tiền Futures...';
   const r = await fetch(`/api/ai/analyze?symbol=${encodeURIComponent(currentSymbol)}`, { method: 'POST' });
   const d = await r.json();
-  document.getElementById('ai-engine-label')!.textContent = `Engine: ${d.engine}`;
+  document.getElementById('ai-engine-label')!.textContent = `Bộ máy: ${d.engine}`;
   out.textContent = d.analysis;
 });
 
-// Tab 3: Backtest
+// Tab 3: Kiểm thử 300 nến
 document.getElementById('run-bt-btn')!.addEventListener('click', async () => {
   const sumEl = document.getElementById('bt-summary')!;
   const trEl = document.getElementById('bt-trades')!;
-  sumEl.innerHTML = '<div class="hud-k">⏳ Đang mô phỏng 300 nến...</div>';
+  sumEl.innerHTML = '<div class="hud-k">⏳ Đang mô phỏng 300 nến lịch sử...</div>';
   trEl.innerHTML = '';
   const r = await fetch(`/api/backtest?symbol=${encodeURIComponent(currentSymbol)}&timeframe=1h&bars=300`);
   const d = await r.json();
   const s = d.summary;
   sumEl.innerHTML = `
-    <div class="stat-box"><span>WINRATE</span><b style="color:${s.winratePct >= 50 ? '#4ade80' : '#f87171'}">${s.winratePct}%</b></div>
-    <div class="stat-box"><span>PROFIT FACTOR</span><b>${s.profitFactor}</b></div>
-    <div class="stat-box"><span>NET PNL</span><b style="color:${s.netPnlPct >= 0 ? '#4ade80' : '#f87171'}">${s.netPnlPct >= 0 ? '+' : ''}${s.netPnlPct}%</b></div>
-    <div class="stat-box"><span>MAX DD (${s.totalTrades} lệnh)</span><b style="color:#f59e0b">-${s.maxDrawdownPct}%</b></div>
+    <div class="stat-box"><span>TỶ LỆ THẮNG</span><b style="color:${s.winratePct >= 50 ? '#4ade80' : '#f87171'}">${s.winratePct}%</b></div>
+    <div class="stat-box"><span>HỆ SỐ LỜI/LỖ</span><b>${s.profitFactor}</b></div>
+    <div class="stat-box"><span>LỢI NHUẬN RÒNG</span><b style="color:${s.netPnlPct >= 0 ? '#4ade80' : '#f87171'}">${s.netPnlPct >= 0 ? '+' : ''}${s.netPnlPct}%</b></div>
+    <div class="stat-box"><span>SỤT GIẢM TỐI ĐA (${s.totalTrades} lệnh)</span><b style="color:#f59e0b">-${s.maxDrawdownPct}%</b></div>
   `;
-  trEl.innerHTML = `<div class="trow head"><span>TIME</span><span>SIDE</span><span>ENTRY</span><span>EXIT</span><span>PNL</span></div>` +
-    d.trades.map((t: any) => `<div class="trow"><span>${t.time}</span><span style="color:${t.side === 'LONG' ? '#4ade80' : '#f87171'}">${t.side}</span><span>${t.entry}</span><span>${t.exit}</span><b style="color:${t.pnlPct >= 0 ? '#4ade80' : '#f87171'}">${t.pnlPct >= 0 ? '+' : ''}${t.pnlPct}%</b></div>`).join('');
+  trEl.innerHTML = `<div class="trow head"><span>THỜI GIAN</span><span>CHIỀU</span><span>GIÁ VÀO</span><span>GIÁ RA</span><span>LÃI / LỖ</span></div>` +
+    d.trades.map((t: any) => `<div class="trow"><span>${t.time}</span><span style="color:${t.side === 'LONG' ? '#4ade80' : '#f87171'}">${t.side === 'LONG' ? 'MUA' : 'BÁN'}</span><span>${t.entry}</span><span>${t.exit}</span><b style="color:${t.pnlPct >= 0 ? '#4ade80' : '#f87171'}">${t.pnlPct >= 0 ? '+' : ''}${t.pnlPct}%</b></div>`).join('');
 });
 
-// Tab 4: Scanner
+// Tab 4: Quét Top 8 Coin
 document.getElementById('run-scan-btn')!.addEventListener('click', async () => {
   const el = document.getElementById('scanner-list')!;
-  el.innerHTML = '<div class="hud-k">⏳ Đang quét 8 cặp coin trực tiếp từ OKX...</div>';
+  el.innerHTML = '<div class="hud-k">⏳ Đang quét 8 đồng coin trực tiếp từ sàn OKX...</div>';
   const r = await fetch('/api/scanner');
   const d = await r.json();
-  el.innerHTML = `<div class="trow head"><span>COIN</span><span>PRICE</span><span>SCORE</span><span>BIAS</span><span>FUNDING</span></div>` +
+  el.innerHTML = `<div class="trow head"><span>ĐỒNG COIN</span><span>GIÁ HIỆN TẠI</span><span>ĐIỂM HỢP LƯU</span><span>XU HƯỚNG</span><span>FUNDING</span></div>` +
     d.items.map((x: any) => `<div class="trow clickable" data-sym="${x.symbol}">
       <b>${x.symbol.replace('-USDT', '')}</b>
       <span>$${x.price}</span>
       <b style="color:${x.score >= 72 ? '#a855f7' : '#38bdf8'}">${x.score}/100 (${x.grade})</b>
-      <span style="color:${x.direction.includes('BULL') ? '#4ade80' : x.direction.includes('BEAR') ? '#f87171' : '#cbd5e1'}">${x.direction}</span>
+      <span style="color:${x.direction.includes('BULL') ? '#4ade80' : x.direction.includes('BEAR') ? '#f87171' : '#cbd5e1'}">${vi(x.direction)}</span>
       <span>${x.fundingPct}%</span>
     </div>`).join('');
   el.querySelectorAll('.trow.clickable').forEach((row) => {
@@ -360,32 +409,31 @@ document.getElementById('run-scan-btn')!.addEventListener('click', async () => {
   });
 });
 
-// Tab 5: SQLite Tracker
+// Tab 5: Nhật ký kèo SQLite
 async function loadTracker() {
   const r = await fetch('/api/tracker');
-  const d = await r.json();
-  renderTracker(d);
+  renderTracker(await r.json());
 }
 
 function renderTracker(d: any) {
   const s = d.stats;
   document.getElementById('tracker-stats')!.innerHTML = `
-    <div class="stat-box"><span>TỔNG KÈO</span><b>${s.total}</b></div>
+    <div class="stat-box"><span>TỔNG SỐ KÈO</span><b>${s.total}</b></div>
     <div class="stat-box"><span>ĐANG CHẠY</span><b>${s.pending}</b></div>
-    <div class="stat-box"><span>WINRATE THỰC</span><b style="color:#4ade80">${s.winratePct}%</b></div>
-    <div class="stat-box"><span>TỔNG PNL</span><b style="color:${s.totalPnlPct >= 0 ? '#4ade80' : '#f87171'}">${s.totalPnlPct >= 0 ? '+' : ''}${s.totalPnlPct}%</b></div>
+    <div class="stat-box"><span>TỶ LỆ THẮNG THẬT</span><b style="color:#4ade80">${s.winratePct}%</b></div>
+    <div class="stat-box"><span>TỔNG LÃI / LỖ</span><b style="color:${s.totalPnlPct >= 0 ? '#4ade80' : '#f87171'}">${s.totalPnlPct >= 0 ? '+' : ''}${s.totalPnlPct}%</b></div>
   `;
   const listEl = document.getElementById('tracker-list')!;
   if (!d.items.length) {
-    listEl.innerHTML = '<div class="hud-k">Chưa có kèo nào được lưu. Bấm "📌 Lưu kèo hiện tại" hoặc chờ hệ thống tự ghi kèo ≥ 75 điểm.</div>';
+    listEl.innerHTML = '<div class="hud-k">Chưa có kèo nào được lưu. Bấm "📌 Lưu kèo hiện tại" hoặc chờ hệ thống tự ghi các kèo ≥ 75 điểm.</div>';
     return;
   }
-  listEl.innerHTML = `<div class="trow head"><span>PAIR</span><span>DIR / SCORE</span><span>ENTRY</span><span>STATUS</span><span>ACTION</span></div>` +
+  listEl.innerHTML = `<div class="trow head"><span>CẶP TIỀN</span><span>CHIỀU / ĐIỂM</span><span>GIÁ VÀO</span><span>TRẠNG THÁI</span><span>XÓA</span></div>` +
     d.items.map((x: any) => `<div class="trow">
       <b>${x.symbol.replace('-USDT', '')}</b>
-      <span style="color:${x.direction === 'BULL' ? '#4ade80' : '#f87171'}">${x.direction} (${x.score})</span>
+      <span style="color:${x.direction === 'BULL' ? '#4ade80' : '#f87171'}">${x.direction === 'BULL' ? 'MUA' : 'BÁN'} (${x.score})</span>
       <span>${x.entry}</span>
-      <b>${x.status}${x.pnl_pct != null ? ` (${x.pnl_pct}%)` : ''}</b>
+      <b>${vi(x.status)}${x.pnl_pct != null ? ` (${x.pnl_pct}%)` : ''}</b>
       <button class="btn del-sig" data-id="${x.id}">✕</button>
     </div>`).join('');
   listEl.querySelectorAll('.del-sig').forEach((b) => {
@@ -403,7 +451,7 @@ document.getElementById('save-signal-btn')!.addEventListener('click', async () =
 });
 document.getElementById('refresh-tracker-btn')!.addEventListener('click', loadTracker);
 
-// Settings Modal
+// Cửa sổ Cài đặt
 const modal = document.getElementById('settings-modal')!;
 document.getElementById('settings-btn')!.addEventListener('click', async () => {
   modal.classList.remove('hidden');
@@ -429,18 +477,20 @@ document.getElementById('save-settings-btn')!.addEventListener('click', async ()
     auto_alerts: (document.getElementById('cfg-auto') as HTMLInputElement).checked ? 'true' : 'false',
   };
   await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-  document.getElementById('settings-msg')!.textContent = '✅ Đã lưu cài đặt vào SQLite!';
+  document.getElementById('settings-msg')!.textContent = '✅ Đã lưu cài đặt thành công!';
 });
 
 document.getElementById('test-alert-btn')!.addEventListener('click', async () => {
   const msgEl = document.getElementById('settings-msg')!;
-  msgEl.textContent = '⏳ Đang gửi tin nhắn test...';
+  msgEl.textContent = '⏳ Đang gửi tin nhắn thử...';
   const r = await fetch(`/api/alerts/test?symbol=${encodeURIComponent(currentSymbol)}`, { method: 'POST' });
   const d = await r.json();
-  msgEl.textContent = `Kết quả: Telegram=${d.results.telegram} | Discord=${d.results.discord}`;
+  const tg = d.results.telegram === 'sent' ? 'Đã gửi' : d.results.telegram === 'skipped' ? 'Chưa cấu hình' : d.results.telegram;
+  const dc = d.results.discord === 'sent' ? 'Đã gửi' : d.results.discord === 'skipped' ? 'Chưa cấu hình' : d.results.discord;
+  msgEl.textContent = `Kết quả: Telegram = ${tg} | Discord = ${dc}`;
 });
 
-// Controls
+// Điều khiển chính
 document.getElementById('symbol-select')!.addEventListener('change', (e) => {
   currentSymbol = (e.target as HTMLSelectElement).value;
   lastAlertKey = '';
@@ -449,7 +499,7 @@ document.getElementById('symbol-select')!.addEventListener('change', (e) => {
 document.getElementById('refresh-btn')!.addEventListener('click', () => fetchOnce());
 document.getElementById('sound-toggle')!.addEventListener('click', (e) => {
   soundEnabled = !soundEnabled;
-  (e.target as HTMLButtonElement).textContent = `🔔 Sound: ${soundEnabled ? 'ON' : 'OFF'}`;
+  (e.target as HTMLButtonElement).textContent = `🔔 Âm thanh: ${soundEnabled ? 'BẬT' : 'TẮT'}`;
 });
 
 fetchOnce().then(connectWs);

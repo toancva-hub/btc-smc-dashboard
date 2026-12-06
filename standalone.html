@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BTC SMC · 3-Indicator Live Dashboard (Zero-Install)</title>
+  <title>BTC SMC · Bảng Phân Tích Crypto Trực Tiếp (Không Cần Cài Đặt)</title>
   <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root { --bg:#0b0e14; --panel:#111622; --border:#1e2738; --text:#e2e8f0; --muted:#8b9bb4; --bull:#22c55e; --bear:#ef4444; --accent:#38bdf8; --purple:#a855f7; }
     * { box-sizing:border-box; margin:0; padding:0; }
-    body { background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,monospace; height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+    body { background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; height:100vh; display:flex; flex-direction:column; overflow:hidden; }
     .topbar { height:46px; padding:0 14px; border-bottom:1px solid var(--border); background:#0f131d; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-shrink:0; }
     .row { display:flex; align-items:center; gap:10px; }
     .logo { background:linear-gradient(135deg,#38bdf8,#a855f7); color:#0b0e14; font-weight:800; font-size:12px; padding:3px 7px; border-radius:5px; }
@@ -33,11 +33,11 @@
     .hud-t { font-size:10px; font-weight:800; color:var(--accent); border-bottom:1px solid rgba(255,255,255,.08); margin-bottom:3px; padding-bottom:2px; }
     .hrow { display:flex; justify-content:space-between; gap:10px; }
     .hk { color:var(--muted); }
-    .term { flex:1; padding:10px; display:flex; flex-direction:column; gap:10px; overflow-y:auto; font-family:ui-monospace,Consolas,monospace; font-size:12px; }
-    .log-item { display:grid; grid-template-columns:44px 60px 1fr auto; gap:8px; align-items:center; padding:4px 7px; border-radius:4px; background:rgba(255,255,255,.03); margin-bottom:4px; }
+    .term { flex:1; padding:10px; display:flex; flex-direction:column; gap:10px; overflow-y:auto; font-size:12px; }
+    .log-item { display:grid; grid-template-columns:44px 74px 1fr auto; gap:8px; align-items:center; padding:4px 7px; border-radius:4px; background:rgba(255,255,255,.03); margin-bottom:4px; }
     .tag { font-size:10px; font-weight:800; padding:1px 5px; border-radius:3px; text-align:center; }
     .tag.bull{background:rgba(34,197,94,.2);color:#4ade80;} .tag.bear{background:rgba(239,68,68,.2);color:#f87171;} .tag.info{background:rgba(56,189,248,.2);color:#38bdf8;} .tag.alert{background:#a855f7;color:#fff;}
-    .crow { display:grid; grid-template-columns:120px 1fr 70px; gap:8px; align-items:center; margin-bottom:6px; }
+    .crow { display:grid; grid-template-columns:130px 1fr 86px; gap:8px; align-items:center; margin-bottom:6px; }
     .track { height:9px; background:#1a2234; border-radius:5px; overflow:hidden; }
     .fill { height:100%; border-radius:5px; transition:width .3s; }
   </style>
@@ -45,40 +45,41 @@
 <body>
   <header class="topbar">
     <div class="row">
-      <span class="logo">TV · SMC</span>
+      <span class="logo">SMC PRO</span>
       <select id="sym">
-        <option value="BTC-USDT" selected>BTCUSDT · OKX Live</option>
-        <option value="ETH-USDT">ETHUSDT · OKX Live</option>
-        <option value="SOL-USDT">SOLUSDT · OKX Live</option>
+        <option value="BTC-USDT" selected>BTC/USDT · Trực tiếp OKX</option>
+        <option value="ETH-USDT">ETH/USDT · Trực tiếp OKX</option>
+        <option value="SOL-USDT">SOL/USDT · Trực tiếp OKX</option>
+        <option value="BNB-USDT">BNB/USDT · Trực tiếp OKX</option>
       </select>
       <span id="price" class="price">--</span>
       <span id="chg" class="chg">--</span>
     </div>
     <div class="row">
-      <span id="status" class="pill live">LOADING...</span>
-      <button id="soundBtn">🔔 Sound: ON</button>
-      <button id="refreshBtn">↻ Refresh</button>
+      <span id="status" class="pill live">ĐANG TẢI...</span>
+      <button id="soundBtn">🔔 Âm thanh: BẬT</button>
+      <button id="refreshBtn">↻ Làm mới</button>
     </div>
   </header>
   <div id="banner" class="banner"></div>
   <main class="grid">
     <section class="panel">
-      <div class="phead"><div>HMS · Holographic Microstructure <span class="tf">1D</span></div><span id="bHms" class="pill">--</span></div>
+      <div class="phead"><div>Cấu trúc thị trường (HMS) <span class="tf">1 Ngày</span></div><span id="bHms" class="pill">--</span></div>
       <div class="cwrap"><div id="cHms" class="cbox"></div><div id="hHms" class="hud"></div></div>
     </section>
     <section class="panel">
-      <div class="phead"><div>Liq Contour Map · SMC Pools <span class="tf">5m</span></div><span id="bLiq" class="pill">--</span></div>
+      <div class="phead"><div>Bản đồ vùng thanh khoản <span class="tf">5 Phút</span></div><span id="bLiq" class="pill">--</span></div>
       <div class="cwrap"><div id="cLiq" class="cbox"></div><div id="hLiq" class="hud"></div></div>
     </section>
     <section class="panel">
-      <div class="phead"><div>Market Waves Pro · MTF <span class="tf">1h</span></div><span id="bWav" class="pill">--</span></div>
+      <div class="phead"><div>Sóng thị trường (Waves Pro) <span class="tf">1 Giờ</span></div><span id="bWav" class="pill">--</span></div>
       <div class="cwrap"><div id="cWav" class="cbox"></div><div id="hWav" class="hud"></div></div>
     </section>
     <section class="panel">
-      <div class="phead"><span style="color:#38bdf8">SIGNAL ENGINE · 3-INDICATOR CONFLUENCE</span><span id="bConf" class="pill">--</span></div>
+      <div class="phead"><span style="color:#38bdf8">BỘ MÁY TÍN HIỆU · ĐỒNG THUẬN 3 CHỈ BÁO</span><span id="bConf" class="pill">--</span></div>
       <div class="term">
-        <div><div style="font-size:10px;color:#8b9bb4;font-weight:800;margin-bottom:6px">LIVE SIGNAL LOG</div><div id="logs"></div></div>
-        <div style="border-top:1px solid #1e2738;padding-top:8px"><div style="font-size:10px;color:#8b9bb4;font-weight:800;margin-bottom:6px">CONFLUENCE · 3 INDICATORS → 1 READ</div><div id="meters"></div></div>
+        <div><div style="font-size:10px;color:#8b9bb4;font-weight:800;margin-bottom:6px">NHẬT KÝ TÍN HIỆU TRỰC TIẾP</div><div id="logs"></div></div>
+        <div style="border-top:1px solid #1e2738;padding-top:8px"><div style="font-size:10px;color:#8b9bb4;font-weight:800;margin-bottom:6px">ĐỘ ĐỒNG THUẬN · 3 CHỈ BÁO → 1 KẾT LUẬN</div><div id="meters"></div></div>
       </div>
     </section>
   </main>
@@ -86,6 +87,7 @@
   <script>
     const LWC = window.LightweightCharts;
     let soundOn = true, sym = 'BTC-USDT', lastAlert = '';
+    const viDir = d => ({ BULL:'TĂNG', BEAR:'GIẢM', NEUTRAL:'TRUNG TÍNH', 'LEAN BULL':'NGHIÊNG TĂNG', 'LEAN BEAR':'NGHIÊNG GIẢM', MIXED:'HỖN HỢP' }[d] || d);
 
     function mkChart(id) {
       const el = document.getElementById(id);
@@ -129,9 +131,9 @@
       return (j.data || []).reverse().map(x => ({ time: Math.floor(+x[0]/1000), open:+x[1], high:+x[2], low:+x[3], close:+x[4] }));
     }
 
-    function setPill(id, txt) {
-      const el = document.getElementById(id); el.textContent = txt;
-      el.className = 'pill ' + (txt.includes('BULL') ? 'bull' : txt.includes('BEAR') ? 'bear' : 'neutral');
+    function setPill(id, raw, customText) {
+      const el = document.getElementById(id); el.textContent = customText || viDir(raw);
+      el.className = 'pill ' + (raw.includes('BULL') ? 'bull' : raw.includes('BEAR') ? 'bear' : 'neutral');
     }
 
     function beep(bull) {
@@ -143,28 +145,26 @@
       try {
         const [c5m, c1h, c1d] = await Promise.all([fetchOkx(sym,'5m',140), fetchOkx(sym,'1H',140), fetchOkx(sym,'1Dutc',120)]);
         if (!c5m.length) return;
-        document.getElementById('status').textContent = 'LIVE · OKX';
+        document.getElementById('status').textContent = 'TRỰC TIẾP · OKX';
 
         const price = c5m[c5m.length-1].close, prev = c1d[c1d.length-2]?.close || price;
         const chg = ((price - prev) / prev) * 100;
         document.getElementById('price').textContent = '$' + price.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
         const ce = document.getElementById('chg'); ce.textContent = (chg>=0?'+':'')+chg.toFixed(2)+'%'; ce.style.color = chg>=0?'#4ade80':'#f87171';
 
-        // 1. HMS (1D)
         sHms.setData(c1d);
         const dCl = c1d.map(c=>c.close), f=ema(dCl,9), m=ema(dCl,21), sl=ema(dCl,50), dRsi=rsi(dCl);
         lFast.setData(c1d.map((c,i)=>({time:c.time,value:f[i]})));
         lMid.setData(c1d.map((c,i)=>({time:c.time,value:m[i]})));
         lSlow.setData(c1d.map((c,i)=>({time:c.time,value:sl[i]})));
         const dSw = swings(c1d,4).slice(-14);
-        sHms.setMarkers(dSw.map(s=>({ time:s.time, position:s.side==='HIGH'?'aboveBar':'belowBar', color:s.side==='HIGH'?'#f43f5e':'#00e5ff', shape:'circle', text:s.side==='HIGH'?'H':'L' })));
+        sHms.setMarkers(dSw.map(s=>({ time:s.time, position:s.side==='HIGH'?'aboveBar':'belowBar', color:s.side==='HIGH'?'#f43f5e':'#00e5ff', shape:'circle', text:s.side==='HIGH'?'Đỉnh':'Đáy' })));
         const last = c1d.length-1;
-        const flow = f[last]>m[last]?'BULLISH':'BEARISH', struct = m[last]>sl[last]?'TREND UP':'TREND DOWN';
-        const hmsBias = (flow==='BULLISH'&&struct==='TREND UP')?'BULL':(flow==='BEARISH'&&struct==='TREND DOWN')?'BEAR':'NEUTRAL';
+        const flow = f[last]>m[last]?'Tăng':'Giảm', struct = m[last]>sl[last]?'Xu hướng tăng':'Xu hướng giảm';
+        const hmsBias = (flow==='Tăng'&&struct==='Xu hướng tăng')?'BULL':(flow==='Giảm'&&struct==='Xu hướng giảm')?'BEAR':'NEUTRAL';
         setPill('bHms', hmsBias);
-        document.getElementById('hHms').innerHTML = `<div class="hud-t">MICROSTRUCTURE</div><div class="hrow"><span class="hk">Flow:</span><b>${flow}</b></div><div class="hrow"><span class="hk">Struct:</span><b>${struct}</b></div><div class="hrow"><span class="hk">RSI 1D:</span><b>${dRsi[last].toFixed(1)}</b></div>`;
+        document.getElementById('hHms').innerHTML = `<div class="hud-t">CẤU TRÚC VI MÔ</div><div class="hrow"><span class="hk">Dòng tiền:</span><b>${flow}</b></div><div class="hrow"><span class="hk">Cấu trúc:</span><b>${struct}</b></div><div class="hrow"><span class="hk">RSI 1N:</span><b>${dRsi[last].toFixed(1)}</b></div>`;
 
-        // 2. Liq Contour (5m)
         sLiq.setData(c5m);
         const lAtr = atr(c5m).pop() || 1;
         const zones = swings(c5m,5).map(s => {
@@ -175,13 +175,12 @@
         });
         liqLines.forEach(l=>sLiq.removePriceLine(l));
         const topZ = zones.sort((a,b)=>a.swept-b.swept||a.d-b.d).slice(0,8);
-        liqLines = topZ.map(z=>sLiq.createPriceLine({ price:z.price, color:z.swept?'rgba(148,163,184,.4)':z.side==='HIGH'?'rgba(244,63,94,.85)':'rgba(34,197,94,.85)', lineWidth:z.swept?1:2, lineStyle:z.swept?3:0, title:`${z.side} ${z.swept?'SWEPT':z.str+'%'}` }));
+        liqLines = topZ.map(z=>sLiq.createPriceLine({ price:z.price, color:z.swept?'rgba(148,163,184,.4)':z.side==='HIGH'?'rgba(244,63,94,.85)':'rgba(34,197,94,.85)', lineWidth:z.swept?1:2, lineStyle:z.swept?3:0, title:`${z.side==='HIGH'?'ĐỈNH':'ĐÁY'} ${z.swept?'ĐÃ QUÉT':z.str+'%'}` }));
         const recentSw = zones.filter(z=>z.swept).slice(-5);
         const liqBias = recentSw.filter(z=>z.side==='LOW').length >= recentSw.filter(z=>z.side==='HIGH').length ? 'BULL' : 'BEAR';
         setPill('bLiq', liqBias);
-        document.getElementById('hLiq').innerHTML = `<div class="hud-t">CONTOUR · ${zones.length} ZONES</div><div class="hrow"><span class="hk">Live/Swept:</span><b>${zones.filter(z=>!z.swept).length}/${zones.filter(z=>z.swept).length}</b></div><div class="hrow"><span class="hk">ATR 5m:</span><b>${lAtr.toFixed(1)}</b></div>`;
+        document.getElementById('hLiq').innerHTML = `<div class="hud-t">THANH KHOẢN · ${zones.length} VÙNG</div><div class="hrow"><span class="hk">Sống / Đã quét:</span><b>${zones.filter(z=>!z.swept).length} / ${zones.filter(z=>z.swept).length}</b></div><div class="hrow"><span class="hk">Biên độ ATR:</span><b>${lAtr.toFixed(1)}</b></div>`;
 
-        // 3. Market Waves (1h)
         sWav.setData(c1h);
         const hCl = c1h.map(c=>c.close), wm=ema(hCl,20), wa=atr(c1h), wr=rsi(hCl);
         wUp.setData(c1h.map((c,i)=>({time:c.time,value:wm[i]+wa[i]*1.6})));
@@ -192,47 +191,46 @@
         const wavBias = tScore>=6?'BULL':tScore<=4?'BEAR':'NEUTRAL';
         const tp1 = wavBias==='BEAR'?hCl[hl]-wa[hl]*2.1:hCl[hl]+wa[hl]*2.1, slL = wavBias==='BEAR'?hCl[hl]+wa[hl]*1.2:hCl[hl]-wa[hl]*1.2;
         wavLines.forEach(l=>sWav.removePriceLine(l));
-        wavLines = [sWav.createPriceLine({price:tp1,color:'#22c55e',lineStyle:2,title:'TP1'}), sWav.createPriceLine({price:slL,color:'#ef4444',lineStyle:2,title:'SL'})];
+        wavLines = [sWav.createPriceLine({price:tp1,color:'#22c55e',lineStyle:2,title:'Chốt lời 1'}), sWav.createPriceLine({price:slL,color:'#ef4444',lineStyle:2,title:'Cắt lỗ'})];
         setPill('bWav', wavBias);
-        document.getElementById('hWav').innerHTML = `<div class="hud-t">MARKET WAVES PRO</div><div class="hrow"><span class="hk">TrendScore:</span><b>${tScore}/10</b></div><div class="hrow"><span class="hk">Pressure:</span><b>${press}/10</b></div><div class="hrow"><span class="hk">RSI 1h:</span><b>${wr[hl].toFixed(1)}</b></div>`;
+        document.getElementById('hWav').innerHTML = `<div class="hud-t">SÓNG THỊ TRƯỜNG</div><div class="hrow"><span class="hk">Điểm xu hướng:</span><b>${tScore}/10</b></div><div class="hrow"><span class="hk">Áp lực:</span><b>${press}/10</b></div><div class="hrow"><span class="hk">RSI 1g:</span><b>${wr[hl].toFixed(1)}</b></div>`;
 
-        // 4. Signal Engine & Confluence
         const biases = [hmsBias, liqBias, wavBias];
         const bCnt = biases.filter(x=>x==='BULL').length, sCnt = biases.filter(x=>x==='BEAR').length;
         const agree = bCnt===3 || sCnt===3;
         const dir = bCnt===3?'BULL':sCnt===3?'BEAR':bCnt>sCnt?'LEAN BULL':sCnt>bCnt?'LEAN BEAR':'MIXED';
-        setPill('bConf', agree ? `3/3 ${dir}` : dir);
+        setPill('bConf', dir, agree ? `3/3 ${viDir(dir)}` : viDir(dir));
 
         const now = new Date().toTimeString().slice(0,5);
         const rows = [
-          ...recentSw.slice(-3).map(s=>({t:now,tag:'SWEEP',msg:`${s.side} ${s.price.toFixed(2)} taken`,src:'contour 5m',sev:s.side==='LOW'?'bull':'bear'})),
-          {t:now,tag:'SCAN',msg:`1h close ${hCl[hl].toFixed(2)} · wave ${wavBias} · rsi ${wr[hl].toFixed(1)}`,src:'waves 1h',sev:wavBias==='BULL'?'bull':wavBias==='BEAR'?'bear':'info'},
-          {t:now,tag:'STRUCT',msg:`1D ${struct} · flow ${flow}`,src:'hms 1D',sev:hmsBias==='BULL'?'bull':hmsBias==='BEAR'?'bear':'info'},
+          ...recentSw.slice(-3).map(s=>({t:now,tag:'QUÉT',msg:`Đã quét ${s.side==='HIGH'?'ĐỈNH':'ĐÁY'} ${s.price.toFixed(2)}`,src:'5 phút',sev:s.side==='LOW'?'bull':'bear'})),
+          {t:now,tag:'QUÉT SÓNG',msg:`Đóng cửa 1g ${hCl[hl].toFixed(2)} · sóng ${viDir(wavBias)} · RSI ${wr[hl].toFixed(1)}`,src:'1 giờ',sev:wavBias==='BULL'?'bull':wavBias==='BEAR'?'bear':'info'},
+          {t:now,tag:'CẤU TRÚC',msg:`Khung 1N ${struct} · Dòng tiền ${flow}`,src:'1 ngày',sev:hmsBias==='BULL'?'bull':hmsBias==='BEAR'?'bear':'info'},
         ];
-        if (agree) rows.push({t:now,tag:'ALERT',msg:`ALL 3 INDICATORS AGREE → ${dir} on ${sym}!`,src:'confluence',sev:'alert'});
+        if (agree) rows.push({t:now,tag:'BÁO ĐỘNG',msg:`CẢ 3 CHỈ BÁO ĐỒNG THUẬN → ${viDir(dir)} trên ${sym}!`,src:'hợp lưu',sev:'alert'});
         document.getElementById('logs').innerHTML = rows.map(r=>`<div class="log-item"><span class="hk">${r.t}</span><span class="tag ${r.sev}">${r.tag}</span><span>${r.msg}</span><span class="hk">${r.src}</span></div>`).join('');
 
         const sync = Math.max(bCnt, sCnt);
         document.getElementById('meters').innerHTML = `
-          <div class="crow"><span class="hk">3-Indicator Sync</span><div class="track"><div class="fill" style="width:${Math.round(sync/3*100)}%;background:${agree?'#a855f7':'#38bdf8'}"></div></div><b>${sync}/3 ${dir}</b></div>
-          <div class="crow"><span class="hk">TrendScore 1h</span><div class="track"><div class="fill" style="width:${tScore*10}%;background:${tScore>=5?'#22c55e':'#ef4444'}"></div></div><b>${tScore}/10</b></div>
-          <div class="crow"><span class="hk">Pressure 1h</span><div class="track"><div class="fill" style="width:${press*10}%;background:#f59e0b"></div></div><b>${press}/10</b></div>
+          <div class="crow"><span class="hk">Đồng thuận 3 chỉ báo</span><div class="track"><div class="fill" style="width:${Math.round(sync/3*100)}%;background:${agree?'#a855f7':'#38bdf8'}"></div></div><b>${sync}/3 ${viDir(dir)}</b></div>
+          <div class="crow"><span class="hk">Sức mạnh xu hướng</span><div class="track"><div class="fill" style="width:${tScore*10}%;background:${tScore>=5?'#22c55e':'#ef4444'}"></div></div><b>${tScore}/10</b></div>
+          <div class="crow"><span class="hk">Áp lực mua/bán</span><div class="track"><div class="fill" style="width:${press*10}%;background:#f59e0b"></div></div><b>${press}/10</b></div>
         `;
 
         const ban = document.getElementById('banner');
         if (agree) {
           ban.style.display = 'block';
-          ban.textContent = `⚡ CONFLUENCE ALERT: ALL 3 INDICATORS AGREE (${dir}) ON ${sym} @ $${price.toLocaleString()}`;
+          ban.textContent = `⚡ BÁO ĐỘNG ĐỒNG THUẬN: CẢ 3 CHỈ BÁO CÙNG HƯỚNG ${viDir(dir)} TRÊN ${sym} @ $${price.toLocaleString()}`;
           if (lastAlert !== sym+dir) { lastAlert = sym+dir; beep(dir==='BULL'); }
         } else { ban.style.display = 'none'; }
       } catch (e) {
-        document.getElementById('status').textContent = 'NETWORK RETRY';
+        document.getElementById('status').textContent = 'THỬ KẾT NỐI LẠI...';
       }
     }
 
     document.getElementById('sym').onchange = e => { sym = e.target.value; lastAlert = ''; refresh(); };
     document.getElementById('refreshBtn').onclick = refresh;
-    document.getElementById('soundBtn').onclick = e => { soundOn = !soundOn; e.target.textContent = `🔔 Sound: ${soundOn?'ON':'OFF'}`; };
+    document.getElementById('soundBtn').onclick = e => { soundOn = !soundOn; e.target.textContent = `🔔 Âm thanh: ${soundOn?'BẬT':'TẮT'}`; };
 
     refresh();
     setInterval(refresh, 5000);
