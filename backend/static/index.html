@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BTC SMC · 3-Indicator Live Dashboard</title>
+    <script type="module" crossorigin src="/assets/index-DQc3P8DU.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-C8Wg7HMK.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="logo-badge">TV</span>
+        <select id="symbol-select" class="symbol-select">
+          <option value="BTC-USDT" selected>BTCUSDT · OKX</option>
+          <option value="ETH-USDT">ETHUSDT · OKX</option>
+          <option value="SOL-USDT">SOLUSDT · OKX</option>
+        </select>
+        <div class="price-group">
+          <span id="live-price" class="price-val">--</span>
+          <span id="live-change" class="price-chg">--</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span id="ws-status" class="status-pill">CONNECTING</span>
+        <button id="sound-toggle" class="btn">🔔 Sound: ON</button>
+        <button id="refresh-btn" class="btn">↻ Refresh</button>
+      </div>
+    </header>
+
+    <div id="confluence-banner" class="confluence-banner hidden">
+      <span id="confluence-banner-text"></span>
+    </div>
+
+    <main class="grid-4">
+      <!-- Panel 1: HMS - Holographic Microstructure (1D) -->
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <span class="panel-title">HMS · Holographic Microstructure</span>
+            <span class="tf-badge">1D</span>
+          </div>
+          <span id="hms-bias" class="bias-pill">--</span>
+        </div>
+        <div class="chart-wrap">
+          <div id="chart-hms" class="chart-box"></div>
+          <div id="hud-hms" class="hud-overlay hud-right"></div>
+        </div>
+      </section>
+
+      <!-- Panel 2: Liquidity Contour Map (5m) -->
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <span class="panel-title">Liq Contour Map · smartmoneyconcepts</span>
+            <span class="tf-badge">5m</span>
+          </div>
+          <span id="liq-bias" class="bias-pill">--</span>
+        </div>
+        <div class="chart-wrap">
+          <div id="chart-liq" class="chart-box"></div>
+          <div id="hud-liq" class="hud-overlay hud-right"></div>
+        </div>
+      </section>
+
+      <!-- Panel 3: Market Waves Pro (1h) -->
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <span class="panel-title">Market Waves Pro · MTF Screener</span>
+            <span class="tf-badge">1h</span>
+          </div>
+          <span id="waves-bias" class="bias-pill">--</span>
+        </div>
+        <div class="chart-wrap">
+          <div id="chart-waves" class="chart-box"></div>
+          <div id="hud-waves" class="hud-overlay hud-right"></div>
+        </div>
+      </section>
+
+      <!-- Panel 4: Signal Engine & Confluence -->
+      <section class="panel panel-terminal">
+        <div class="panel-header">
+          <div>
+            <span class="panel-title neon-title">SIGNAL ENGINE · 3-INDICATOR CONFLUENCE</span>
+          </div>
+          <span id="confluence-pill" class="bias-pill">--</span>
+        </div>
+        <div class="terminal-body">
+          <div class="log-section">
+            <div class="section-label">LIVE SIGNAL LOG</div>
+            <div id="signal-log" class="signal-log"></div>
+          </div>
+          <div class="confluence-section">
+            <div class="section-label">CONFLUENCE · 3 INDICATORS → 1 READ</div>
+            <div id="confluence-bars" class="confluence-bars"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+  </body>
+</html>

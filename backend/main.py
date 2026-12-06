@@ -84,7 +84,9 @@ async def ws_live(websocket: WebSocket, symbol: str = "BTC-USDT") -> None:
         return
 
 
-# Serve built frontend automatically when available
+# Serve built frontend automatically (prefers frontend/dist, falls back to prebuilt backend/static)
 FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
-if FRONTEND_DIST.exists():
-    app.mount("/", StaticFiles(directory=str(FRONTEND_DIST), html=True), name="frontend")
+PREBUILT_STATIC = Path(__file__).resolve().parent / "static"
+STATIC_DIR = FRONTEND_DIST if FRONTEND_DIST.exists() else PREBUILT_STATIC
+if STATIC_DIR.exists():
+    app.mount("/", StaticFiles(directory=str(STATIC_DIR), html=True), name="frontend")

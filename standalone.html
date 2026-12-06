@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BTC SMC · 3-Indicator Live Dashboard (Zero-Install)</title>
+  <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    :root { --bg:#0b0e14; --panel:#111622; --border:#1e2738; --text:#e2e8f0; --muted:#8b9bb4; --bull:#22c55e; --bear:#ef4444; --accent:#38bdf8; --purple:#a855f7; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,monospace; height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+    .topbar { height:46px; padding:0 14px; border-bottom:1px solid var(--border); background:#0f131d; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-shrink:0; }
+    .row { display:flex; align-items:center; gap:10px; }
+    .logo { background:linear-gradient(135deg,#38bdf8,#a855f7); color:#0b0e14; font-weight:800; font-size:12px; padding:3px 7px; border-radius:5px; }
+    select, button { background:#171e2e; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:5px 10px; font-size:12px; cursor:pointer; }
+    button:hover { border-color:var(--accent); }
+    .price { font-size:16px; font-weight:700; font-variant-numeric:tabular-nums; }
+    .chg { font-size:12px; font-weight:600; }
+    .pill { font-size:11px; font-weight:700; padding:2px 7px; border-radius:4px; }
+    .pill.live { background:rgba(34,197,94,.15); color:#4ade80; border:1px solid rgba(34,197,94,.35); }
+    .pill.bull { background:rgba(34,197,94,.18); color:#4ade80; }
+    .pill.bear { background:rgba(239,68,68,.18); color:#f87171; }
+    .pill.neutral { background:rgba(148,163,184,.16); color:#cbd5e1; }
+    .banner { background:linear-gradient(90deg,rgba(168,85,247,.28),rgba(56,189,248,.28)); border-bottom:1px solid rgba(56,189,248,.5); padding:7px 14px; font-size:13px; font-weight:700; text-align:center; display:none; }
+    .grid { flex:1; display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; gap:6px; padding:6px; min-height:0; }
+    @media (max-width:900px){ body{height:auto;overflow-y:auto;} .grid{grid-template-columns:1fr;grid-template-rows:repeat(4,360px);} }
+    .panel { background:var(--panel); border:1px solid var(--border); border-radius:8px; display:flex; flex-direction:column; min-height:0; overflow:hidden; }
+    .phead { padding:7px 10px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; background:rgba(15,20,32,.9); font-size:12px; font-weight:700; }
+    .tf { background:#1a2335; color:var(--accent); font-size:11px; padding:1px 6px; border-radius:4px; margin-left:6px; }
+    .cwrap { position:relative; flex:1; min-height:0; }
+    .cbox { width:100%; height:100%; }
+    .hud { position:absolute; top:8px; right:64px; z-index:5; background:rgba(11,14,20,.84); border:1px solid rgba(56,189,248,.25); border-radius:6px; padding:6px 9px; font-size:11px; line-height:1.5; pointer-events:none; min-width:155px; }
+    .hud-t { font-size:10px; font-weight:800; color:var(--accent); border-bottom:1px solid rgba(255,255,255,.08); margin-bottom:3px; padding-bottom:2px; }
+    .hrow { display:flex; justify-content:space-between; gap:10px; }
+    .hk { color:var(--muted); }
+    .term { flex:1; padding:10px; display:flex; flex-direction:column; gap:10px; overflow-y:auto; font-family:ui-monospace,Consolas,monospace; font-size:12px; }
+    .log-item { display:grid; grid-template-columns:44px 60px 1fr auto; gap:8px; align-items:center; padding:4px 7px; border-radius:4px; background:rgba(255,255,255,.03); margin-bottom:4px; }
+    .tag { font-size:10px; font-weight:800; padding:1px 5px; border-radius:3px; text-align:center; }
+    .tag.bull{background:rgba(34,197,94,.2);color:#4ade80;} .tag.bear{background:rgba(239,68,68,.2);color:#f87171;} .tag.info{background:rgba(56,189,248,.2);color:#38bdf8;} .tag.alert{background:#a855f7;color:#fff;}
+    .crow { display:grid; grid-template-columns:120px 1fr 70px; gap:8px; align-items:center; margin-bottom:6px; }
+    .track { height:9px; background:#1a2234; border-radius:5px; overflow:hidden; }
+    .fill { height:100%; border-radius:5px; transition:width .3s; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="row">
+      <span class="logo">TV · SMC</span>
+      <select id="sym">
+        <option value="BTC-USDT" selected>BTCUSDT · OKX Live</option>
+        <option value="ETH-USDT">ETHUSDT · OKX Live</option>
+        <option value="SOL-USDT">SOLUSDT · OKX Live</option>
+      </select>
+      <span id="price" class="price">--</span>
+      <span id="chg" class="chg">--</span>
+    </div>
+    <div class="row">
+      <span id="status" class="pill live">LOADING...</span>
+      <button id="soundBtn">🔔 Sound: ON</button>
+      <button id="refreshBtn">↻ Refresh</button>
+    </div>
+  </header>
+  <div id="banner" class="banner"></div>
+  <main class="grid">
+    <section class="panel">
+      <div class="phead"><div>HMS · Holographic Microstructure <span class="tf">1D</span></div><span id="bHms" class="pill">--</span></div>
+      <div class="cwrap"><div id="cHms" class="cbox"></div><div id="hHms" class="hud"></div></div>
+    </section>
+    <section class="panel">
+      <div class="phead"><div>Liq Contour Map · SMC Pools <span class="tf">5m</span></div><span id="bLiq" class="pill">--</span></div>
+      <div class="cwrap"><div id="cLiq" class="cbox"></div><div id="hLiq" class="hud"></div></div>
+    </section>
+    <section class="panel">
+      <div class="phead"><div>Market Waves Pro · MTF <span class="tf">1h</span></div><span id="bWav" class="pill">--</span></div>
+      <div class="cwrap"><div id="cWav" class="cbox"></div><div id="hWav" class="hud"></div></div>
+    </section>
+    <section class="panel">
+      <div class="phead"><span style="color:#38bdf8">SIGNAL ENGINE · 3-INDICATOR CONFLUENCE</span><span id="bConf" class="pill">--</span></div>
+      <div class="term">
+        <div><div style="font-size:10px;color:#8b9bb4;font-weight:800;margin-bottom:6px">LIVE SIGNAL LOG</div><div id="logs"></div></div>
+        <div style="border-top:1px solid #1e2738;padding-top:8px"><div style="font-size:10px;color:#8b9bb4;font-weight:800;margin-bottom:6px">CONFLUENCE · 3 INDICATORS → 1 READ</div><div id="meters"></div></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const LWC = window.LightweightCharts;
+    let soundOn = true, sym = 'BTC-USDT', lastAlert = '';
+
+    function mkChart(id) {
+      const el = document.getElementById(id);
+      const ch = LWC.createChart(el, {
+        layout: { background: { type: LWC.ColorType.Solid, color: '#0d111a' }, textColor: '#8b9bb4', fontSize: 11 },
+        grid: { vertLines: { color: 'rgba(30,39,56,.5)' }, horzLines: { color: 'rgba(30,39,56,.5)' } },
+        rightPriceScale: { borderColor: '#1e2738' },
+        timeScale: { borderColor: '#1e2738', timeVisible: true },
+      });
+      new ResizeObserver(() => ch.applyOptions({ width: el.clientWidth, height: el.clientHeight })).observe(el);
+      return ch;
+    }
+
+    const chHms = mkChart('cHms'), sHms = chHms.addCandlestickSeries({ upColor:'#38bdf8', downColor:'#f43f5e', borderVisible:false, wickUpColor:'#38bdf8', wickDownColor:'#f43f5e' });
+    const lFast = chHms.addLineSeries({ color:'#00e5ff', lineWidth:1 }), lMid = chHms.addLineSeries({ color:'#a855f7', lineWidth:2 }), lSlow = chHms.addLineSeries({ color:'#ec4899', lineWidth:2 });
+
+    const chLiq = mkChart('cLiq'), sLiq = chLiq.addCandlestickSeries({ upColor:'#cbd5e1', downColor:'#64748b', borderVisible:false, wickUpColor:'#cbd5e1', wickDownColor:'#64748b' });
+    let liqLines = [];
+
+    const chWav = mkChart('cWav'), sWav = chWav.addCandlestickSeries({ upColor:'#22c55e', downColor:'#ef4444', borderVisible:false, wickUpColor:'#22c55e', wickDownColor:'#ef4444' });
+    const wUp = chWav.addLineSeries({ color:'rgba(34,197,94,.7)', lineWidth:1, lineStyle:2 }), wMd = chWav.addLineSeries({ color:'#f59e0b', lineWidth:2 }), wDn = chWav.addLineSeries({ color:'rgba(239,68,68,.7)', lineWidth:1, lineStyle:2 });
+    let wavLines = [];
+
+    const ema = (arr, n) => { const k = 2/(n+1), out=[arr[0]]; for(let i=1;i<arr.length;i++) out.push(arr[i]*k+out[i-1]*(1-k)); return out; };
+    const atr = (cs, n=14) => ema(cs.map((c,i)=>i===0?c.high-c.low:Math.max(c.high-c.low,Math.abs(c.high-cs[i-1].close),Math.abs(c.low-cs[i-1].close))), n);
+    const rsi = (cl, n=14) => { let g=0,l=0,out=cl.map(()=>50); for(let i=1;i<cl.length;i++){ const d=cl[i]-cl[i-1]; g=(g*(n-1)+(d>0?d:0))/n; l=(l*(n-1)+(d<0?-d:0))/n; out[i]=100-100/(1+(l===0?100:g/l)); } return out; };
+    const swings = (cs, len=4) => {
+      const res=[];
+      for(let i=len;i<cs.length-len;i++){
+        let hi=true,lo=true;
+        for(let j=i-len;j<=i+len;j++){ if(j===i) continue; if(cs[j].high>=cs[i].high) hi=false; if(cs[j].low<=cs[i].low) lo=false; }
+        if(hi) res.push({i,time:cs[i].time,side:'HIGH',price:cs[i].high});
+        if(lo) res.push({i,time:cs[i].time,side:'LOW',price:cs[i].low});
+      }
+      return res;
+    };
+
+    async function fetchOkx(instId, bar, limit=150) {
+      const r = await fetch(`https://www.okx.com/api/v5/market/candles?instId=${instId}&bar=${bar}&limit=${limit}`);
+      const j = await r.json();
+      return (j.data || []).reverse().map(x => ({ time: Math.floor(+x[0]/1000), open:+x[1], high:+x[2], low:+x[3], close:+x[4] }));
+    }
+
+    function setPill(id, txt) {
+      const el = document.getElementById(id); el.textContent = txt;
+      el.className = 'pill ' + (txt.includes('BULL') ? 'bull' : txt.includes('BEAR') ? 'bear' : 'neutral');
+    }
+
+    function beep(bull) {
+      if (!soundOn) return;
+      try { const c=new AudioContext(), o=c.createOscillator(), g=c.createGain(); o.frequency.value=bull?880:480; g.gain.value=0.07; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime+0.3); } catch {}
+    }
+
+    async function refresh() {
+      try {
+        const [c5m, c1h, c1d] = await Promise.all([fetchOkx(sym,'5m',140), fetchOkx(sym,'1H',140), fetchOkx(sym,'1Dutc',120)]);
+        if (!c5m.length) return;
+        document.getElementById('status').textContent = 'LIVE · OKX';
+
+        const price = c5m[c5m.length-1].close, prev = c1d[c1d.length-2]?.close || price;
+        const chg = ((price - prev) / prev) * 100;
+        document.getElementById('price').textContent = '$' + price.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+        const ce = document.getElementById('chg'); ce.textContent = (chg>=0?'+':'')+chg.toFixed(2)+'%'; ce.style.color = chg>=0?'#4ade80':'#f87171';
+
+        // 1. HMS (1D)
+        sHms.setData(c1d);
+        const dCl = c1d.map(c=>c.close), f=ema(dCl,9), m=ema(dCl,21), sl=ema(dCl,50), dRsi=rsi(dCl);
+        lFast.setData(c1d.map((c,i)=>({time:c.time,value:f[i]})));
+        lMid.setData(c1d.map((c,i)=>({time:c.time,value:m[i]})));
+        lSlow.setData(c1d.map((c,i)=>({time:c.time,value:sl[i]})));
+        const dSw = swings(c1d,4).slice(-14);
+        sHms.setMarkers(dSw.map(s=>({ time:s.time, position:s.side==='HIGH'?'aboveBar':'belowBar', color:s.side==='HIGH'?'#f43f5e':'#00e5ff', shape:'circle', text:s.side==='HIGH'?'H':'L' })));
+        const last = c1d.length-1;
+        const flow = f[last]>m[last]?'BULLISH':'BEARISH', struct = m[last]>sl[last]?'TREND UP':'TREND DOWN';
+        const hmsBias = (flow==='BULLISH'&&struct==='TREND UP')?'BULL':(flow==='BEARISH'&&struct==='TREND DOWN')?'BEAR':'NEUTRAL';
+        setPill('bHms', hmsBias);
+        document.getElementById('hHms').innerHTML = `<div class="hud-t">MICROSTRUCTURE</div><div class="hrow"><span class="hk">Flow:</span><b>${flow}</b></div><div class="hrow"><span class="hk">Struct:</span><b>${struct}</b></div><div class="hrow"><span class="hk">RSI 1D:</span><b>${dRsi[last].toFixed(1)}</b></div>`;
+
+        // 2. Liq Contour (5m)
+        sLiq.setData(c5m);
+        const lAtr = atr(c5m).pop() || 1;
+        const zones = swings(c5m,5).map(s => {
+          let swept = false;
+          for (let k=s.i+1;k<c5m.length;k++) if ((s.side==='HIGH'&&c5m[k].high>s.price)||(s.side==='LOW'&&c5m[k].low<s.price)){ swept=true; break; }
+          const d = Math.abs(s.price - price)/lAtr;
+          return { ...s, swept, d, str: Math.max(20, Math.min(95, Math.round(98 - d*14))) };
+        });
+        liqLines.forEach(l=>sLiq.removePriceLine(l));
+        const topZ = zones.sort((a,b)=>a.swept-b.swept||a.d-b.d).slice(0,8);
+        liqLines = topZ.map(z=>sLiq.createPriceLine({ price:z.price, color:z.swept?'rgba(148,163,184,.4)':z.side==='HIGH'?'rgba(244,63,94,.85)':'rgba(34,197,94,.85)', lineWidth:z.swept?1:2, lineStyle:z.swept?3:0, title:`${z.side} ${z.swept?'SWEPT':z.str+'%'}` }));
+        const recentSw = zones.filter(z=>z.swept).slice(-5);
+        const liqBias = recentSw.filter(z=>z.side==='LOW').length >= recentSw.filter(z=>z.side==='HIGH').length ? 'BULL' : 'BEAR';
+        setPill('bLiq', liqBias);
+        document.getElementById('hLiq').innerHTML = `<div class="hud-t">CONTOUR · ${zones.length} ZONES</div><div class="hrow"><span class="hk">Live/Swept:</span><b>${zones.filter(z=>!z.swept).length}/${zones.filter(z=>z.swept).length}</b></div><div class="hrow"><span class="hk">ATR 5m:</span><b>${lAtr.toFixed(1)}</b></div>`;
+
+        // 3. Market Waves (1h)
+        sWav.setData(c1h);
+        const hCl = c1h.map(c=>c.close), wm=ema(hCl,20), wa=atr(c1h), wr=rsi(hCl);
+        wUp.setData(c1h.map((c,i)=>({time:c.time,value:wm[i]+wa[i]*1.6})));
+        wMd.setData(c1h.map((c,i)=>({time:c.time,value:wm[i]})));
+        wDn.setData(c1h.map((c,i)=>({time:c.time,value:wm[i]-wa[i]*1.6})));
+        const hl = c1h.length-1, slope=(wm[hl]-wm[hl-8])/Math.max(wa[hl],0.01);
+        const tScore = Math.max(0,Math.min(10,Math.round(5+slope*2))), press = Math.max(0,Math.min(10,Math.round(wr[hl]/10)));
+        const wavBias = tScore>=6?'BULL':tScore<=4?'BEAR':'NEUTRAL';
+        const tp1 = wavBias==='BEAR'?hCl[hl]-wa[hl]*2.1:hCl[hl]+wa[hl]*2.1, slL = wavBias==='BEAR'?hCl[hl]+wa[hl]*1.2:hCl[hl]-wa[hl]*1.2;
+        wavLines.forEach(l=>sWav.removePriceLine(l));
+        wavLines = [sWav.createPriceLine({price:tp1,color:'#22c55e',lineStyle:2,title:'TP1'}), sWav.createPriceLine({price:slL,color:'#ef4444',lineStyle:2,title:'SL'})];
+        setPill('bWav', wavBias);
+        document.getElementById('hWav').innerHTML = `<div class="hud-t">MARKET WAVES PRO</div><div class="hrow"><span class="hk">TrendScore:</span><b>${tScore}/10</b></div><div class="hrow"><span class="hk">Pressure:</span><b>${press}/10</b></div><div class="hrow"><span class="hk">RSI 1h:</span><b>${wr[hl].toFixed(1)}</b></div>`;
+
+        // 4. Signal Engine & Confluence
+        const biases = [hmsBias, liqBias, wavBias];
+        const bCnt = biases.filter(x=>x==='BULL').length, sCnt = biases.filter(x=>x==='BEAR').length;
+        const agree = bCnt===3 || sCnt===3;
+        const dir = bCnt===3?'BULL':sCnt===3?'BEAR':bCnt>sCnt?'LEAN BULL':sCnt>bCnt?'LEAN BEAR':'MIXED';
+        setPill('bConf', agree ? `3/3 ${dir}` : dir);
+
+        const now = new Date().toTimeString().slice(0,5);
+        const rows = [
+          ...recentSw.slice(-3).map(s=>({t:now,tag:'SWEEP',msg:`${s.side} ${s.price.toFixed(2)} taken`,src:'contour 5m',sev:s.side==='LOW'?'bull':'bear'})),
+          {t:now,tag:'SCAN',msg:`1h close ${hCl[hl].toFixed(2)} · wave ${wavBias} · rsi ${wr[hl].toFixed(1)}`,src:'waves 1h',sev:wavBias==='BULL'?'bull':wavBias==='BEAR'?'bear':'info'},
+          {t:now,tag:'STRUCT',msg:`1D ${struct} · flow ${flow}`,src:'hms 1D',sev:hmsBias==='BULL'?'bull':hmsBias==='BEAR'?'bear':'info'},
+        ];
+        if (agree) rows.push({t:now,tag:'ALERT',msg:`ALL 3 INDICATORS AGREE → ${dir} on ${sym}!`,src:'confluence',sev:'alert'});
+        document.getElementById('logs').innerHTML = rows.map(r=>`<div class="log-item"><span class="hk">${r.t}</span><span class="tag ${r.sev}">${r.tag}</span><span>${r.msg}</span><span class="hk">${r.src}</span></div>`).join('');
+
+        const sync = Math.max(bCnt, sCnt);
+        document.getElementById('meters').innerHTML = `
+          <div class="crow"><span class="hk">3-Indicator Sync</span><div class="track"><div class="fill" style="width:${Math.round(sync/3*100)}%;background:${agree?'#a855f7':'#38bdf8'}"></div></div><b>${sync}/3 ${dir}</b></div>
+          <div class="crow"><span class="hk">TrendScore 1h</span><div class="track"><div class="fill" style="width:${tScore*10}%;background:${tScore>=5?'#22c55e':'#ef4444'}"></div></div><b>${tScore}/10</b></div>
+          <div class="crow"><span class="hk">Pressure 1h</span><div class="track"><div class="fill" style="width:${press*10}%;background:#f59e0b"></div></div><b>${press}/10</b></div>
+        `;
+
+        const ban = document.getElementById('banner');
+        if (agree) {
+          ban.style.display = 'block';
+          ban.textContent = `⚡ CONFLUENCE ALERT: ALL 3 INDICATORS AGREE (${dir}) ON ${sym} @ $${price.toLocaleString()}`;
+          if (lastAlert !== sym+dir) { lastAlert = sym+dir; beep(dir==='BULL'); }
+        } else { ban.style.display = 'none'; }
+      } catch (e) {
+        document.getElementById('status').textContent = 'NETWORK RETRY';
+      }
+    }
+
+    document.getElementById('sym').onchange = e => { sym = e.target.value; lastAlert = ''; refresh(); };
+    document.getElementById('refreshBtn').onclick = refresh;
+    document.getElementById('soundBtn').onclick = e => { soundOn = !soundOn; e.target.textContent = `🔔 Sound: ${soundOn?'ON':'OFF'}`; };
+
+    refresh();
+    setInterval(refresh, 5000);
+  </script>
+</body>
+</html>
